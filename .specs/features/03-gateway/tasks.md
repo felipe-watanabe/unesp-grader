@@ -98,13 +98,13 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `src/gateway/__init__.py` empty package marker exists
-- [ ] `GatewayError(Exception)` defined as the base class
-- [ ] `GatewayConfigError(GatewayError)` defined; its message names the offending config field
-- [ ] `GatewayTransientError(GatewayError)` defined with a `status_code: int` attribute
-- [ ] Unit tests written (in `tests/test_gateway_errors.py`): 3 test cases — `GatewayTransientError` stores/exposes the last `status_code`; `GatewayConfigError` message names the field; both subclass `GatewayError` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 3 test cases declared (no silent deletions)
+- [x] `src/gateway/__init__.py` empty package marker exists
+- [x] `GatewayError(Exception)` defined as the base class
+- [x] `GatewayConfigError(GatewayError)` defined; its message names the offending config field
+- [x] `GatewayTransientError(GatewayError)` defined with a `status_code: int` attribute
+- [x] Unit tests written (in `tests/test_gateway_errors.py`): 3 test cases — `GatewayTransientError` stores/exposes the last `status_code`; `GatewayConfigError` message names the field; both subclass `GatewayError` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 3 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
