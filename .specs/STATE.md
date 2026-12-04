@@ -59,12 +59,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute paused — 01-platform … 07-persistence complete (verified PASS); 08-export dev phases complete (T1–T5), Test Execution (T6–T7) next.
-- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence committed + Verifier PASS. 08-export T1–T5 committed: `0cb4ca9` (constants), `bddbb89` (IR + builder), `482fc12` (Markdown renderer), `f5b15d4` (`_safe_pdf_text`), `801f9fc` (`render_pdf` fpdf2) — 33 tests authored, collect-only = 293.
-- **In-progress** (file:line): none — Phase 2 subagent `ses_dc129b100ffegrsHf0wjtBXDnI` completed.
-- **Test execution**: green — 260 tests (221 unit + 39 integration) through 07-persistence; 08-export 33 tests authored but not yet executed.
-- **Known lint debt** (from 08-export T1–T3, to fix in T7 or a dedicated fix task): `src/export/report.py` has an unused `QuestionResult` import (F401, from T2) and a `ruff format --check` diff in `_escape_markdown` (from T1/T3). These will fail T7's `ruff check . && ruff format --check .`; clean them before/at T7.
-- **Next step** (on resume): (1) dispatch 08-export Test Execution (T6–T7), fixing the lint debt above during T7; (2) dispatch 08-export Verifier; (3) proceed to 09-api then 10-ui.
-- **Blockers**: none (pending lint debt noted above)
+- **Phase / Task**: Execute in progress — 01-platform … 08-export complete (verified PASS); 09-api next.
+- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export committed + Verifier PASS. 08-export (33 unit tests; Markdown + PDF renderers, shared `ReportContent` IR, LGPD note, glyph fallback, deterministic PDF).
+- **In-progress** (file:line): none.
+- **Test execution**: green — 293 tests (254 unit + 39 integration).
+- **Next step**: Begin 09-api Execute (12 dev tasks across 3 phases; see `.specs/features/09-api/tasks.md`).
+- **Blockers**: none
 - **Uncommitted files**: none (tree clean)
 - **Branch**: main
