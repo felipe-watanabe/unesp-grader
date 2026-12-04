@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 9,
+  "next_id": 10,
   "lessons": [
     {
       "id": "L-001",
@@ -148,6 +148,24 @@
       ],
       "created": "2026-12-04T02:10:31Z",
       "last_seen": "2026-12-04T02:10:31Z"
+    },
+    {
+      "id": "L-009",
+      "key": "surviving_mutant::for deterministic output tests assert the pinned value e g embedded creation date metadata rather than byte equality of two same process renders since timestamps embed at coarse granularity and can coincide",
+      "text": "For deterministic-output tests, assert the pinned value (e.g. embedded creation date/metadata) rather than byte-equality of two same-process renders, since timestamps embed at coarse granularity and can coincide.",
+      "signal": "surviving_mutant",
+      "scope": "export",
+      "status": "candidate",
+      "features": [
+        "08-export"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "tests/test_report.py:463 (export)"
+      ],
+      "created": "2026-12-04T13:36:03Z",
+      "last_seen": "2026-12-04T13:36:03Z"
     }
   ]
 }

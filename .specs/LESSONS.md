@@ -62,6 +62,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: tests/test_repository.py:438 (repo-layer)
 - last seen: 2026-12-04T02:10:31Z
 
+### L-009 - For deterministic-output tests, assert the pinned value (e.g. embedded creation date/metadata) rather than byte-equality of two same-process renders, since timestamps embed at coarse granularity and can coincide.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `export` · harmful: 0
+- features: 08-export
+- evidence: tests/test_report.py:463 (export)
+- last seen: 2026-12-04T13:36:03Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
