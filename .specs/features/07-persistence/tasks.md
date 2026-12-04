@@ -361,12 +361,12 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `async create_session(*, response_document_id: int | None = None, statement_document_id: int | None = None, answer_key_document_id: int | None = None, response_transcription: Transcription, statement_transcription: Transcription | None = None, answer_key_transcription: Transcription | None = None, questions: list[Question], response_sections: dict[str, str], answer_key_sections: dict[str, str], results: list[QuestionResult] | None = None, created_at: str | None = None) -> int` defined, serializing transcriptions via `model_dump_json()`, running the whole multi-statement insert under the single-writer lock, and returning the new session id
-- [ ] The answer-key document reference (`answer_key_document_id`) is stored alongside the evaluation in the same session row; it may be `None` (optional answer key)
-- [ ] `save_questions` (with `response_sections`/`answer_key_sections`) and `save_question_results` are invoked with the label→id map; a session with no confirmed questions persists the documents + transcription and stores **no** result rows
-- [ ] Integration tests written (in `tests/test_repository.py`, fixtures built in-test): 4 test cases — a session created with response+statement+answer-key docs, 2 questions, and 2 results persists all three doc refs and 2 question + 2 result rows; a session without an answer key records a null `answer_key_document_id`; a session with questions but no results persists the transcription and stores 0 result rows; a session with empty questions and empty results persists documents + transcription with no question/result rows — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `async create_session(*, response_document_id: int | None = None, statement_document_id: int | None = None, answer_key_document_id: int | None = None, response_transcription: Transcription, statement_transcription: Transcription | None = None, answer_key_transcription: Transcription | None = None, questions: list[Question], response_sections: dict[str, str], answer_key_sections: dict[str, str], results: list[QuestionResult] | None = None, created_at: str | None = None) -> int` defined, serializing transcriptions via `model_dump_json()`, running the whole multi-statement insert under the single-writer lock, and returning the new session id
+- [x] The answer-key document reference (`answer_key_document_id`) is stored alongside the evaluation in the same session row; it may be `None` (optional answer key)
+- [x] `save_questions` (with `response_sections`/`answer_key_sections`) and `save_question_results` are invoked with the label→id map; a session with no confirmed questions persists the documents + transcription and stores **no** result rows
+- [x] Integration tests written (in `tests/test_repository.py`, fixtures built in-test): 4 test cases — a session created with response+statement+answer-key docs, 2 questions, and 2 results persists all three doc refs and 2 question + 2 result rows; a session without an answer key records a null `answer_key_document_id`; a session with questions but no results persists the transcription and stores 0 result rows; a session with empty questions and empty results persists documents + transcription with no question/result rows — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile

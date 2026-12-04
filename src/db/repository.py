@@ -305,6 +305,70 @@ class Repository:
         )
         return DocumentRecord(id=int(row[0]), kind=str(row[1]), files=files)
 
+    async def _insert_questions(
+        self,
+        conn: aiosqlite.Connection,
+        session_id: int,
+        questions: list[Question],
+        response_sections: dict[str, str],
+        answer_key_sections: dict[str, str],
+    ) -> dict[str, int]:
+        """Insert the question rows without taking the lock or committing."""
+        question_ids: dict[str, int] = {}
+        for position, question in enumerate(questions):
+            cursor = await conn.execute(
+                """
+                INSERT INTO questions
+                    (session_id, position, label, text, response_section, answer_key_section)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    session_id,
+                    position,
+                    question.label,
+                    question.texto,
+                    response_sections.get(question.label, ""),
+                    answer_key_sections.get(question.label),
+                ),
+            )
+            question_id = cursor.lastrowid
+            assert question_id is not None
+            question_ids[question.label] = question_id
+        return question_ids
+
+    async def _insert_question_results(
+        self,
+        conn: aiosqlite.Connection,
+        session_id: int,
+        results: list[QuestionResult],
+        question_ids: dict[str, int],
+    ) -> None:
+        """Insert the result rows without taking the lock or committing."""
+        await conn.executemany(
+            """
+            INSERT INTO question_results
+                (session_id, question_id, key_source, derived_answer, score,
+                 max_score, steps_json, feedback)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    session_id,
+                    question_ids[result.label],
+                    result.key_source.value,
+                    result.derived_answer,
+                    result.score,
+                    result.max_score,
+                    json.dumps(
+                        [step.model_dump() for step in result.steps],
+                        ensure_ascii=False,
+                    ),
+                    result.feedback,
+                )
+                for result in results
+            ],
+        )
+
     async def save_questions(
         self,
         session_id: int,
@@ -314,28 +378,11 @@ class Repository:
     ) -> dict[str, int]:
         """Store the detected questions and their matched sections, keyed by label."""
         conn = self._connection()
-        question_ids: dict[str, int] = {}
         async with self._write_lock:
             try:
-                for position, question in enumerate(questions):
-                    cursor = await conn.execute(
-                        """
-                        INSERT INTO questions
-                            (session_id, position, label, text, response_section, answer_key_section)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                        """,
-                        (
-                            session_id,
-                            position,
-                            question.label,
-                            question.texto,
-                            response_sections.get(question.label, ""),
-                            answer_key_sections.get(question.label),
-                        ),
-                    )
-                    question_id = cursor.lastrowid
-                    assert question_id is not None
-                    question_ids[question.label] = question_id
+                question_ids = await self._insert_questions(
+                    conn, session_id, questions, response_sections, answer_key_sections
+                )
                 await conn.commit()
             except BaseException:
                 await conn.rollback()
@@ -352,34 +399,66 @@ class Repository:
         conn = self._connection()
         async with self._write_lock:
             try:
-                await conn.executemany(
-                    """
-                    INSERT INTO question_results
-                        (session_id, question_id, key_source, derived_answer, score,
-                         max_score, steps_json, feedback)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    [
-                        (
-                            session_id,
-                            question_ids[result.label],
-                            result.key_source.value,
-                            result.derived_answer,
-                            result.score,
-                            result.max_score,
-                            json.dumps(
-                                [step.model_dump() for step in result.steps],
-                                ensure_ascii=False,
-                            ),
-                            result.feedback,
-                        )
-                        for result in results
-                    ],
-                )
+                await self._insert_question_results(conn, session_id, results, question_ids)
                 await conn.commit()
             except BaseException:
                 await conn.rollback()
                 raise
+
+    async def create_session(
+        self,
+        *,
+        response_document_id: int | None = None,
+        statement_document_id: int | None = None,
+        answer_key_document_id: int | None = None,
+        response_transcription: Transcription,
+        statement_transcription: Transcription | None = None,
+        answer_key_transcription: Transcription | None = None,
+        questions: list[Question],
+        response_sections: dict[str, str],
+        answer_key_sections: dict[str, str],
+        results: list[QuestionResult] | None = None,
+        created_at: str | None = None,
+    ) -> int:
+        """Record a full grading session, returning the new session id."""
+        conn = self._connection()
+        created = created_at if created_at is not None else datetime.now(UTC).isoformat()
+        async with self._write_lock:
+            try:
+                cursor = await conn.execute(
+                    """
+                    INSERT INTO sessions
+                        (created_at, response_document_id, statement_document_id,
+                         answer_key_document_id, response_transcription_json,
+                         statement_transcription_json, answer_key_transcription_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        created,
+                        response_document_id,
+                        statement_document_id,
+                        answer_key_document_id,
+                        response_transcription.model_dump_json(),
+                        statement_transcription.model_dump_json()
+                        if statement_transcription is not None
+                        else None,
+                        answer_key_transcription.model_dump_json()
+                        if answer_key_transcription is not None
+                        else None,
+                    ),
+                )
+                session_id = cursor.lastrowid
+                assert session_id is not None
+                question_ids = await self._insert_questions(
+                    conn, session_id, questions, response_sections, answer_key_sections
+                )
+                if results:
+                    await self._insert_question_results(conn, session_id, results, question_ids)
+                await conn.commit()
+            except BaseException:
+                await conn.rollback()
+                raise
+        return session_id
 
 
 @asynccontextmanager

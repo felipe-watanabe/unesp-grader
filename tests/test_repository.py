@@ -596,3 +596,157 @@ async def test_special_characters_round_trip_verbatim(tmp_path: Path) -> None:
     assert row is not None
     assert str(row[0]) == texto
     assert str(row[1]) == feedback
+
+
+async def _count_rows(conn: aiosqlite.Connection, table: str, session_id: int) -> int:
+    async with conn.execute(
+        f"SELECT COUNT(*) FROM {table} WHERE session_id = ?",
+        (session_id,),
+    ) as cursor:
+        row = await cursor.fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+async def test_create_session_persists_full_grade(tmp_path: Path) -> None:
+    """PERS-04/05/06/07: a full session stores documents, questions, and results."""
+    db_path = tmp_path / "db.sqlite"
+    response_transcription = _transcription()
+    statement_transcription = Transcription(
+        linhas=[TranscriptionLine(numero=1, texto="Enunciado")], total_linhas_validas=1
+    )
+
+    async with open_repository(db_path) as repository:
+        response_doc = await repository.save_document(
+            kind="response", files=[_stored_file("resposta.png", "a" * 64)]
+        )
+        statement_doc = await repository.save_document(
+            kind="statement", files=[_stored_file("enunciado.png", "b" * 64)]
+        )
+        answer_key_doc = await repository.save_document(
+            kind="answer_key", files=[_stored_file("gabarito.png", "c" * 64)]
+        )
+        session_id = await repository.create_session(
+            response_document_id=response_doc,
+            statement_document_id=statement_doc,
+            answer_key_document_id=answer_key_doc,
+            response_transcription=response_transcription,
+            statement_transcription=statement_transcription,
+            questions=_questions(),
+            response_sections={"1": "resposta 1", "2": "resposta 2"},
+            answer_key_sections={"1": "gabarito 1", "2": "gabarito 2"},
+            results=[_result("1"), _result("2", score=0.5)],
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT response_document_id, statement_document_id, answer_key_document_id,
+                   response_transcription_json, statement_transcription_json,
+                   answer_key_transcription_json
+            FROM sessions
+            WHERE id = ?
+            """,
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        question_count = await _count_rows(conn, "questions", session_id)
+        result_count = await _count_rows(conn, "question_results", session_id)
+
+    assert row is not None
+    assert int(row[0]) == response_doc
+    assert int(row[1]) == statement_doc
+    assert int(row[2]) == answer_key_doc
+    assert Transcription.model_validate_json(str(row[3])) == response_transcription
+    assert Transcription.model_validate_json(str(row[4])) == statement_transcription
+    assert row[5] is None
+    assert question_count == 2
+    assert result_count == 2
+
+
+async def test_create_session_without_answer_key_records_null_reference(tmp_path: Path) -> None:
+    """PERS-05: the optional answer key is recorded as a null reference."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        response_doc = await repository.save_document(
+            kind="response", files=[_stored_file("resposta.png", "a" * 64)]
+        )
+        session_id = await repository.create_session(
+            response_document_id=response_doc,
+            response_transcription=_transcription(),
+            questions=[],
+            response_sections={},
+            answer_key_sections={},
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT answer_key_document_id FROM sessions WHERE id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    assert row is not None
+    assert row[0] is None
+
+
+async def test_create_session_with_no_results_stores_no_result_rows(tmp_path: Path) -> None:
+    """PERS-06: questions persist with the transcription even without results."""
+    db_path = tmp_path / "db.sqlite"
+    transcription = _transcription()
+
+    async with open_repository(db_path) as repository:
+        session_id = await repository.create_session(
+            response_transcription=transcription,
+            questions=_questions(),
+            response_sections={"1": "r1", "2": "r2"},
+            answer_key_sections={},
+            results=None,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT response_transcription_json FROM sessions WHERE id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        result_count = await _count_rows(conn, "question_results", session_id)
+
+    assert row is not None
+    assert Transcription.model_validate_json(str(row[0])) == transcription
+    assert result_count == 0
+
+
+async def test_create_session_without_questions_persists_documents(tmp_path: Path) -> None:
+    """Edge case: no confirmed questions still stores documents and the transcription."""
+    db_path = tmp_path / "db.sqlite"
+    transcription = _transcription()
+
+    async with open_repository(db_path) as repository:
+        response_doc = await repository.save_document(
+            kind="response", files=[_stored_file("resposta.png", "a" * 64)]
+        )
+        session_id = await repository.create_session(
+            response_document_id=response_doc,
+            response_transcription=transcription,
+            questions=[],
+            response_sections={},
+            answer_key_sections={},
+            results=[],
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT response_document_id, response_transcription_json FROM sessions WHERE id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        question_count = await _count_rows(conn, "questions", session_id)
+        result_count = await _count_rows(conn, "question_results", session_id)
+
+    assert row is not None
+    assert int(row[0]) == response_doc
+    assert Transcription.model_validate_json(str(row[1])) == transcription
+    assert question_count == 0
+    assert result_count == 0
