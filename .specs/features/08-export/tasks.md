@@ -147,15 +147,15 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `ReportExportError(Exception)` defined with a clear pt-BR message (no completed evaluation available)
-- [ ] `QuestionSection` frozen dataclass defined with `label: str`, `statement: str`, `response: str`, `score: float`, `max_score: float`, `key_source: KeySource`, `derived_answer: str | None`, `steps: list[StepFeedback]`, `feedback: str`
-- [ ] `ReportContent` frozen dataclass defined with `title: str`, `lgpd_note: str`, `sections: list[QuestionSection]`, `total_score: float`, `total_max_score: float`
-- [ ] `build_report_content(*, questions: list[QuestionInput], result: EvaluationResult | None) -> ReportContent` is defined; raises `ReportExportError` when `result is None`
-- [ ] Each `QuestionSection` is built by matching each `QuestionInput` to its `QuestionResult` by `label`: `statement`/`response` from `QuestionInput.statement`/`.response_section`; `score`/`max_score`/`key_source`/`derived_answer`/`steps`/`feedback` carried through from the matched `QuestionResult`
-- [ ] `title`/`lgpd_note` come from the T1 constants; `total_score`/`total_max_score` echo `result.total_score`/`result.total_max_score`
-- [ ] Unit tests written (in `tests/test_report.py`, building `QuestionInput`/`QuestionResult`/`StepFeedback`/`EvaluationResult` fixtures in-test): 6 test cases — two questions yield a `ReportContent` with two `QuestionSection`s carrying the expected label/statement/response/score/max_score/key_source/steps/feedback; `result=None` raises `ReportExportError` with a pt-BR message; an `AI_DERIVED` result carries `derived_answer` through; a `UPLOADED` result yields `derived_answer is None`; `total_score`/`total_max_score` echo `result`'s totals; empty `questions`/`result.questions` yields empty `sections` and zero totals without raising — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `ReportExportError(Exception)` defined with a clear pt-BR message (no completed evaluation available)
+- [x] `QuestionSection` frozen dataclass defined with `label: str`, `statement: str`, `response: str`, `score: float`, `max_score: float`, `key_source: KeySource`, `derived_answer: str | None`, `steps: list[StepFeedback]`, `feedback: str`
+- [x] `ReportContent` frozen dataclass defined with `title: str`, `lgpd_note: str`, `sections: list[QuestionSection]`, `total_score: float`, `total_max_score: float`
+- [x] `build_report_content(*, questions: list[QuestionInput], result: EvaluationResult | None) -> ReportContent` is defined; raises `ReportExportError` when `result is None`
+- [x] Each `QuestionSection` is built by matching each `QuestionInput` to its `QuestionResult` by `label`: `statement`/`response` from `QuestionInput.statement`/`.response_section`; `score`/`max_score`/`key_source`/`derived_answer`/`steps`/`feedback` carried through from the matched `QuestionResult`
+- [x] `title`/`lgpd_note` come from the T1 constants; `total_score`/`total_max_score` echo `result.total_score`/`result.total_max_score`
+- [x] Unit tests written (in `tests/test_report.py`, building `QuestionInput`/`QuestionResult`/`StepFeedback`/`EvaluationResult` fixtures in-test): 6 test cases — two questions yield a `ReportContent` with two `QuestionSection`s carrying the expected label/statement/response/score/max_score/key_source/steps/feedback; `result=None` raises `ReportExportError` with a pt-BR message; an `AI_DERIVED` result carries `derived_answer` through; a `UPLOADED` result yields `derived_answer is None`; `total_score`/`total_max_score` echo `result`'s totals; empty `questions`/`result.questions` yields empty `sections` and zero totals without raising — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

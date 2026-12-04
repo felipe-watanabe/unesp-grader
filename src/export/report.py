@@ -6,7 +6,15 @@ model consumed by both the Markdown and PDF renderers.
 
 from __future__ import annotations
 
-from src.pipeline.evaluator import KeySource
+from dataclasses import dataclass
+
+from src.pipeline.evaluator import (
+    EvaluationResult,
+    KeySource,
+    QuestionInput,
+    QuestionResult,
+    StepFeedback,
+)
 
 REPORT_TITLE = "Relatório de Correção"
 
@@ -40,3 +48,86 @@ KEY_SOURCE_LABELS: dict[KeySource, str] = {
 }
 
 SAFE_GLYPH = "?"
+
+
+class ReportExportError(Exception):
+    """Raised when a report cannot be built from the available data."""
+
+    def __init__(
+        self,
+        message: str = "Não há avaliação concluída para exportar o relatório.",
+    ) -> None:
+        super().__init__(message)
+
+
+@dataclass(frozen=True)
+class QuestionSection:
+    """One graded question rendered in the report."""
+
+    label: str
+    statement: str
+    response: str
+    score: float
+    max_score: float
+    key_source: KeySource
+    derived_answer: str | None
+    steps: list[StepFeedback]
+    feedback: str
+
+
+@dataclass(frozen=True)
+class ReportContent:
+    """The shared report content consumed by every renderer."""
+
+    title: str
+    lgpd_note: str
+    sections: list[QuestionSection]
+    total_score: float
+    total_max_score: float
+
+
+def build_report_content(
+    *,
+    questions: list[QuestionInput],
+    result: EvaluationResult | None,
+) -> ReportContent:
+    """Assemble the report content from the inputs and the completed evaluation.
+
+    Question statements and responses come from ``questions``; every graded
+    field comes from the ``QuestionResult`` matched by label.
+    """
+    if result is None:
+        raise ReportExportError()
+
+    results_by_label = {
+        question_result.label: question_result for question_result in result.questions
+    }
+
+    sections: list[QuestionSection] = []
+    for question in questions:
+        question_result = results_by_label.get(question.label)
+        if question_result is None:
+            raise ReportExportError(
+                f"Não há resultado de correção para a questão {question.label}."
+            )
+        sections.append(
+            QuestionSection(
+                label=question.label,
+                statement=question.statement,
+                response=question.response_section,
+                score=question_result.score,
+                max_score=question_result.max_score,
+                key_source=question_result.key_source,
+                derived_answer=question_result.derived_answer,
+                steps=list(question_result.steps),
+                feedback=question_result.feedback,
+            )
+        )
+
+    return ReportContent(
+        title=REPORT_TITLE,
+        lgpd_note=LGPD_NOTE,
+        sections=sections,
+        total_score=result.total_score,
+        total_max_score=result.total_max_score,
+    )
