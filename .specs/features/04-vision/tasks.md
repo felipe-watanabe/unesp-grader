@@ -105,14 +105,14 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `src/vision/__init__.py` empty package marker exists
-- [ ] `MAX_EDGE_DEFAULT = 2048` module constant defined
-- [ ] `PREPROCESSOR_VERSION = "1"` module constant defined and importable via `from src.vision.preprocessor import PREPROCESSOR_VERSION` (consumed by 07-persistence's OCR cache key)
-- [ ] `resize_longest_edge(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> Image.Image` returns a copy resized with `Image.LANCZOS` so `max(width, height) == max_edge` when the input exceeds it, preserving aspect ratio
-- [ ] When the longest edge is already ≤ `max_edge`, the original image is returned unchanged (no upscaling)
-- [ ] Unit tests written (in `tests/test_preprocessor.py`, Pillow-generated fixtures): 6 test cases — oversized portrait → 2048 longest edge with preserved aspect; oversized landscape → 2048; square oversized → 2048×2048; already-≤2048 image unchanged (no upscale); exactly-2048 boundary unchanged; `PREPROCESSOR_VERSION` importable and equals `"1"` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `src/vision/__init__.py` empty package marker exists
+- [x] `MAX_EDGE_DEFAULT = 2048` module constant defined
+- [x] `PREPROCESSOR_VERSION = "1"` module constant defined and importable via `from src.vision.preprocessor import PREPROCESSOR_VERSION` (consumed by 07-persistence's OCR cache key)
+- [x] `resize_longest_edge(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> Image.Image` returns a copy resized with `Image.Resampling.LANCZOS` (Pillow 13 spelling of `Image.LANCZOS`) so `max(width, height) == max_edge` when the input exceeds it, preserving aspect ratio
+- [x] When the longest edge is already ≤ `max_edge`, the original image is returned unchanged (no upscaling)
+- [x] Unit tests written (in `tests/test_preprocessor.py`, Pillow-generated fixtures): 6 test cases — oversized portrait → 2048 longest edge with preserved aspect; oversized landscape → 2048; square oversized → 2048×2048; already-≤2048 image unchanged (no upscale); exactly-2048 boundary unchanged; `PREPROCESSOR_VERSION` importable and equals `"1"` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
