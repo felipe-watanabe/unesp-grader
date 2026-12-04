@@ -297,3 +297,51 @@ async def list_history(request: Request) -> list[HistoryItem]:
         )
         for session in await repository.list_sessions()
     ]
+
+
+def _document_reference(document: DocumentRecord | None) -> DocumentReference | None:
+    """Map a stored document to its public reference, or ``None``."""
+    if document is None:
+        return None
+    return DocumentReference(
+        id=document.id,
+        kind=document.kind,
+        files=[
+            FileReference(
+                position=stored_file.position + 1,
+                original_filename=stored_file.original_filename,
+            )
+            for stored_file in document.files
+        ],
+    )
+
+
+def _history_record(session: SessionRecord) -> HistoryRecord:
+    """Map a stored session to the public history record."""
+    return HistoryRecord(
+        id=session.id,
+        created_at=session.created_at,
+        response_document=_document_reference(session.response_document),
+        statement_document=_document_reference(session.statement_document),
+        answer_key_document=_document_reference(session.answer_key_document),
+        questions=[
+            HistoryQuestion(
+                label=question.label,
+                text=question.text,
+                response_section=question.response_section,
+                answer_key_section=question.answer_key_section,
+            )
+            for question in session.questions
+        ],
+        results=session.results,
+    )
+
+
+@router.get("/history/{record_id}", response_model=HistoryRecord)
+async def get_history(record_id: int, request: Request) -> HistoryRecord:
+    """Return one full grading session, or 404 for an unknown id."""
+    repository = await _get_repository(request)
+    session = await repository.get_session(record_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Registro não encontrado.")
+    return _history_record(session)

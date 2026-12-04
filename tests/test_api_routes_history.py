@@ -120,3 +120,43 @@ def test_history_is_empty_without_sessions(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_history_record_returns_documents_questions_and_results(
+    client: TestClient, db_path: Path
+) -> None:
+    """API-14: a single record carries document refs, matched questions, and results."""
+    session_id = _seed_session(db_path, created_at="2026-12-04T10:00:00")
+
+    response = client.get(f"/api/v1/history/{session_id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == session_id
+    assert body["created_at"] == "2026-12-04T10:00:00"
+    assert body["response_document"]["kind"] == "response"
+    assert body["response_document"]["files"] == [
+        {"position": 1, "original_filename": "resposta.png"}
+    ]
+    assert body["statement_document"] is None
+    assert body["answer_key_document"] is None
+    assert body["questions"] == [
+        {
+            "label": "1",
+            "text": "Resolva a equação.",
+            "response_section": "1. x = 2",
+            "answer_key_section": "1. x = 2",
+        }
+    ]
+    assert [result["label"] for result in body["results"]] == ["1"]
+    assert [result["score"] for result in body["results"]] == [2.0]
+    assert [result["max_score"] for result in body["results"]] == [2.0]
+    assert [result["key_source"] for result in body["results"]] == ["uploaded"]
+
+
+def test_unknown_history_record_is_not_found(client: TestClient) -> None:
+    """API-14 edge: an unknown record id returns 404."""
+    response = client.get("/api/v1/history/9999")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Registro não encontrado."}

@@ -401,11 +401,11 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `@router.get("/history/{record_id}", response_model=HistoryRecord)` returns the full record (mapped from `get_session(record_id)`) — document refs, `questions` (each with matched `response_section`/`answer_key_section`), and `results`
-- [ ] An unknown `record_id` → 404 (pt-BR `detail`)
-- [ ] Integration tests written (in `tests/test_api_routes_history.py`, a session pre-seeded in `tmp_path`): 2 test cases — get by id returns the full record with matched sections + results; an unknown id → 404 — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 2 test cases declared (no silent deletions)
+- [x] `@router.get("/history/{record_id}", response_model=HistoryRecord)` returns the full record (mapped from `get_session(record_id)`) — document refs, `questions` (each with matched `response_section`/`answer_key_section`), and `results`
+- [x] An unknown `record_id` → 404 (pt-BR `detail`)
+- [x] Integration tests written (in `tests/test_api_routes_history.py`, a session pre-seeded in `tmp_path`): 2 test cases — get by id returns the full record with matched sections + results; an unknown id → 404 — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 2 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
