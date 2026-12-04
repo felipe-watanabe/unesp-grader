@@ -8,6 +8,7 @@ from src.api.schemas import HealthResponse
 from src.core.config import get_settings
 from src.core.secrets import keyring_backend_status
 from src.db.repository import Repository
+from src.gateway.client import GatewayClient
 
 router = APIRouter(prefix="/api/v1")
 
@@ -21,6 +22,15 @@ async def _get_repository(request: Request) -> Repository:
         await repository.connect()
         request.app.state.repository = repository
     return repository
+
+
+async def _get_gateway_client(request: Request) -> GatewayClient:
+    """Return the injected gateway client, building a lazy per-app one if absent."""
+    client: GatewayClient | None = getattr(request.app.state, "gateway_client", None)
+    if client is None:
+        client = GatewayClient(getattr(request.app.state, "settings", None))
+        request.app.state.gateway_client = client
+    return client
 
 
 @router.get("/health", response_model=HealthResponse)

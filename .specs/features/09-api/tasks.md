@@ -286,13 +286,13 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `BodySizeLimitMiddleware` (ASGI) defined: returns a 413 JSON response (pt-BR `detail`) when `Content-Length` exceeds `MAX_BODY_BYTES`, otherwise passes through
-- [ ] `create_app(*, db_path: Path | None = None, gateway_client: GatewayClient | None = None, settings: Settings | None = None) -> FastAPI` defined: sets `app.state.settings`/`db_path`/`gateway_client`, adds `CORSMiddleware` with `allow_origins=["http://127.0.0.1:8501", "http://localhost:8501"]`, adds `BodySizeLimitMiddleware`, registers exception handlers (config errors → 500, `GatewayTransientError` → 502, `ImageValidationError`/`DocumentTooLargeError`/`PdfRasterizationError` → 400, timeout → 504, all pt-BR `detail`), and `include_router(router)`
-- [ ] DI helpers in `routes.py`/`main.py` resolve a lazy per-app `Repository` and the injected `GatewayClient` from `request.app.state` (no `main ↔ routes` circular import)
-- [ ] `app = create_app()` module singleton and `run()` that calls `uvicorn.run(app, host=HOST, port=PORT)` under `if __name__ == "__main__"`
-- [ ] Integration tests written (in `tests/test_api_app.py`, `TestClient(create_app(...))`): 7 test cases — an external-origin request is denied (no `access-control-allow-origin`); `http://127.0.0.1:8501` origin is allowed; `http://localhost:8501` origin is allowed; an oversized body (monkeypatched low `MAX_BODY_BYTES`) → 413 with pt-BR `detail`; `openapi.json` is served and lists `/api/v1/health`; a `GatewayTransientError` maps to 502 with a pt-BR `detail`; a config error maps to 500 with a pt-BR `detail` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `BodySizeLimitMiddleware` (ASGI) defined: returns a 413 JSON response (pt-BR `detail`) when `Content-Length` exceeds `MAX_BODY_BYTES`, otherwise passes through
+- [x] `create_app(*, db_path: Path | None = None, gateway_client: GatewayClient | None = None, settings: Settings | None = None) -> FastAPI` defined: sets `app.state.settings`/`db_path`/`gateway_client`, adds `CORSMiddleware` with `allow_origins=["http://127.0.0.1:8501", "http://localhost:8501"]`, adds `BodySizeLimitMiddleware`, registers exception handlers (config errors → 500, `GatewayTransientError` → 502, `ImageValidationError`/`DocumentTooLargeError`/`PdfRasterizationError` → 400, timeout → 504, all pt-BR `detail`), and `include_router(router)`
+- [x] DI helpers in `routes.py`/`main.py` resolve a lazy per-app `Repository` and the injected `GatewayClient` from `request.app.state` (no `main ↔ routes` circular import)
+- [x] `app = create_app()` module singleton and `run()` that calls `uvicorn.run(app, host=HOST, port=PORT)` under `if __name__ == "__main__"`
+- [x] Integration tests written (in `tests/test_api_app.py`, `TestClient(create_app(...))`): 7 test cases — an external-origin request is denied (no `access-control-allow-origin`); `http://127.0.0.1:8501` origin is allowed; `http://localhost:8501` origin is allowed; an oversized body (monkeypatched low `MAX_BODY_BYTES`) → 413 with pt-BR `detail`; `openapi.json` is served and lists `/api/v1/health`; a `GatewayTransientError` maps to 502 with a pt-BR `detail`; a config error maps to 500 with a pt-BR `detail` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build
