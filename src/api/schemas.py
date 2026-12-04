@@ -6,7 +6,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, model_validator
 
-from src.pipeline.evaluator import EvaluationResult
+from src.pipeline.evaluator import EvaluationResult, QuestionResult
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription
 
@@ -71,3 +71,47 @@ class EvaluationResponse(BaseModel):
 
     record_id: int
     result: EvaluationResult
+
+
+class FileReference(BaseModel):
+    """One stored file of a document, in upload order."""
+
+    position: int
+    original_filename: str
+
+
+class DocumentReference(BaseModel):
+    """A document reference with its id, kind, and ordered file names."""
+
+    id: int
+    kind: str
+    files: list[FileReference]
+
+
+class HistoryItem(BaseModel):
+    """One grading-session summary in the history list."""
+
+    id: int
+    created_at: str
+    total_score: float
+
+
+class HistoryQuestion(BaseModel):
+    """One question of a history record with its matched sections."""
+
+    label: str
+    text: str
+    response_section: str
+    answer_key_section: str | None
+
+
+class HistoryRecord(BaseModel):
+    """A full grading session with document refs, matched questions, and results."""
+
+    id: int
+    created_at: str
+    response_document: DocumentReference | None
+    statement_document: DocumentReference | None
+    answer_key_document: DocumentReference | None
+    questions: list[HistoryQuestion]
+    results: list[QuestionResult]

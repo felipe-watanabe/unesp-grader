@@ -8,10 +8,15 @@ from pydantic import ValidationError
 from src.api import schemas
 from src.api.schemas import (
     ConfirmedQuestion,
+    DocumentReference,
     ErrorResponse,
     EvaluationRequest,
     EvaluationResponse,
+    FileReference,
     HealthResponse,
+    HistoryItem,
+    HistoryQuestion,
+    HistoryRecord,
     TranscriptionResponse,
 )
 from src.pipeline.evaluator import (
@@ -262,3 +267,100 @@ def test_evaluation_request_requires_response_transcription() -> None:
                 ],
             }
         )
+
+
+def _document_reference() -> DocumentReference:
+    return DocumentReference(
+        id=5,
+        kind="response",
+        files=[
+            FileReference(position=1, original_filename="resposta-1.png"),
+            FileReference(position=2, original_filename="resposta-2.png"),
+        ],
+    )
+
+
+def test_file_reference_round_trips() -> None:
+    """API-14: a file reference carries its position and original filename."""
+    reference = FileReference(position=1, original_filename="resposta.pdf")
+
+    parsed = FileReference.model_validate_json(reference.model_dump_json())
+
+    assert parsed.position == 1
+    assert parsed.original_filename == "resposta.pdf"
+
+
+def test_document_reference_round_trips_ordered_files() -> None:
+    """API-14: a document reference keeps its ordered file list."""
+    document = _document_reference()
+
+    parsed = DocumentReference.model_validate_json(document.model_dump_json())
+
+    assert parsed.id == 5
+    assert parsed.kind == "response"
+    assert [reference.position for reference in parsed.files] == [1, 2]
+    assert [reference.original_filename for reference in parsed.files] == [
+        "resposta-1.png",
+        "resposta-2.png",
+    ]
+
+
+def test_history_item_round_trips() -> None:
+    """API-14: a history item carries id, creation timestamp, and total score."""
+    item = HistoryItem(id=9, created_at="2026-12-04T10:00:00", total_score=4.5)
+
+    parsed = HistoryItem.model_validate_json(item.model_dump_json())
+
+    assert parsed.id == 9
+    assert parsed.created_at == "2026-12-04T10:00:00"
+    assert parsed.total_score == 4.5
+
+
+def test_history_question_round_trips_null_answer_key_section() -> None:
+    """API-14: a question without a matched key section round-trips as null."""
+    question = HistoryQuestion(
+        label="1",
+        text="Resolva a equação.",
+        response_section="1. x = 2.",
+        answer_key_section=None,
+    )
+
+    parsed = HistoryQuestion.model_validate_json(question.model_dump_json())
+
+    assert parsed.label == "1"
+    assert parsed.text == "Resolva a equação."
+    assert parsed.response_section == "1. x = 2."
+    assert parsed.answer_key_section is None
+
+
+def test_history_record_round_trips_documents_questions_and_results() -> None:
+    """API-14: a history record round-trips its documents, questions, and results."""
+    record = HistoryRecord(
+        id=9,
+        created_at="2026-12-04T10:00:00",
+        response_document=_document_reference(),
+        statement_document=None,
+        answer_key_document=None,
+        questions=[
+            HistoryQuestion(
+                label="1",
+                text="Resolva a equação.",
+                response_section="1. x = 2.",
+                answer_key_section="1. x = 2.",
+            )
+        ],
+        results=[_question_result()],
+    )
+
+    parsed = HistoryRecord.model_validate_json(record.model_dump_json())
+
+    assert parsed.id == 9
+    assert parsed.created_at == "2026-12-04T10:00:00"
+    assert parsed.response_document is not None
+    assert parsed.response_document.kind == "response"
+    assert parsed.statement_document is None
+    assert parsed.answer_key_document is None
+    assert [question.label for question in parsed.questions] == ["1"]
+    assert [question.response_section for question in parsed.questions] == ["1. x = 2."]
+    assert [result.label for result in parsed.results] == ["1"]
+    assert [result.score for result in parsed.results] == [1.5]

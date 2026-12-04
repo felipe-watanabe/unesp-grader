@@ -200,14 +200,14 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `FileReference(BaseModel)` defined with `position: int` and `original_filename: str`
-- [ ] `DocumentReference(BaseModel)` defined with `id: int`, `kind: str`, `files: list[FileReference]`
-- [ ] `HistoryItem(BaseModel)` defined with `id: int`, `created_at: str`, `total_score: float`
-- [ ] `HistoryQuestion(BaseModel)` defined with `label: str`, `text: str`, `response_section: str`, `answer_key_section: str | None`
-- [ ] `HistoryRecord(BaseModel)` defined with `id: int`, `created_at: str`, `response_document: DocumentReference | None`, `statement_document: DocumentReference | None`, `answer_key_document: DocumentReference | None`, `questions: list[HistoryQuestion]`, `results: list[QuestionResult]`
-- [ ] Unit tests written (in `tests/test_api_schemas.py`, `QuestionResult` fixtures built in-test): 5 test cases — `HistoryItem` round-trips; `HistoryRecord` round-trips documents + questions + results; `HistoryQuestion` round-trips a null `answer_key_section`; `DocumentReference` round-trips an ordered `files` list; `FileReference` round-trips — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `FileReference(BaseModel)` defined with `position: int` and `original_filename: str`
+- [x] `DocumentReference(BaseModel)` defined with `id: int`, `kind: str`, `files: list[FileReference]`
+- [x] `HistoryItem(BaseModel)` defined with `id: int`, `created_at: str`, `total_score: float`
+- [x] `HistoryQuestion(BaseModel)` defined with `label: str`, `text: str`, `response_section: str`, `answer_key_section: str | None`
+- [x] `HistoryRecord(BaseModel)` defined with `id: int`, `created_at: str`, `response_document: DocumentReference | None`, `statement_document: DocumentReference | None`, `answer_key_document: DocumentReference | None`, `questions: list[HistoryQuestion]`, `results: list[QuestionResult]`
+- [x] Unit tests written (in `tests/test_api_schemas.py`, `QuestionResult` fixtures built in-test): 5 test cases — `HistoryItem` round-trips; `HistoryRecord` round-trips documents + questions + results; `HistoryQuestion` round-trips a null `answer_key_section`; `DocumentReference` round-trips an ordered `files` list; `FileReference` round-trips — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
