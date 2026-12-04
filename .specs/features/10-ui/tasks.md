@@ -112,23 +112,23 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `src/ui/__init__.py` empty package marker exists
-- [ ] `HealthInfo(status, gateway_provider, keyring_backend, database)` defined with `from_dict`
-- [ ] `Line(numero, texto)` defined with `from_dict` + `to_dict`
-- [ ] `Transcription(linhas, total_linhas_validas, observacoes_visuais)` defined with `from_dict` + `to_dict`
-- [ ] `DetectedQuestion(label, texto)` defined with `from_dict`
-- [ ] `TranscriptionResponse(document_id, document_type, transcription, questions=None)` defined with `from_dict` (`questions` defaults `None`)
-- [ ] `Step(step, title, maximum_points, awarded_points, rationale)` defined with `from_dict`
-- [ ] `QuestionResult(label, key_source, derived_answer=None, score, max_score, steps, feedback)` defined with `from_dict`
-- [ ] `EvaluationResult(questions, total_score, total_max_score)` and `EvaluationResponse(record_id, result)` defined with `from_dict` (nested)
-- [ ] `FileReference(position, original_filename)`, `DocumentReference(id, kind, files)`, `HistoryItem(id, created_at, total_score)`, `HistoryQuestion(label, text, response_section, answer_key_section)`, `HistoryRecord(id, created_at, response_document, statement_document, answer_key_document, questions, results)` defined with `from_dict`
-- [ ] `ConfirmedQuestion(label, statement, max_score)` and `EvaluationRequest(response_document_id, statement_document_id, answer_key_document_id, response_transcription, answer_key_transcription, questions)` defined with `to_dict`
-- [ ] `Export(content, media_type, filename)` defined (local, no dict methods)
-- [ ] `UPLOADED = "uploaded"` and `AI_DERIVED = "ai_derived"` module constants defined
-- [ ] `from_dict` is strict: a missing required key raises `KeyError`
-- [ ] Unit tests written (in `tests/test_ui_models.py`, fixtures built in-test): 20 test cases — `HealthInfo` round-trips; `Line` round-trips via `from_dict`+`to_dict`; `Transcription` round-trips nested `Line`s via `from_dict`+`to_dict`; `DetectedQuestion` round-trips `label`/`texto`; `TranscriptionResponse` defaults `questions=None` when absent; `TranscriptionResponse` round-trips a populated `questions` list; `ConfirmedQuestion.to_dict` emits `{label, statement, max_score}`; `Step` round-trips its five fields; `QuestionResult` round-trips `key_source="uploaded"` with `derived_answer=None`; `QuestionResult` round-trips `key_source="ai_derived"` with a non-null `derived_answer`; `EvaluationResult` round-trips `questions` + `total_score`/`total_max_score`; `EvaluationResponse` round-trips a nested `EvaluationResult`; `FileReference` round-trips; `DocumentReference` round-trips an ordered `files` list; `HistoryItem` round-trips; `HistoryQuestion` round-trips a `None` `answer_key_section`; `HistoryRecord` round-trips documents + questions + results; `EvaluationRequest.to_dict` emits the full envelope with `null` optional fields; a missing required key raises `KeyError`; `Export` holds its three fields — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 20 test cases declared (no silent deletions)
+- [x] `src/ui/__init__.py` empty package marker exists
+- [x] `HealthInfo(status, gateway_provider, keyring_backend, database)` defined with `from_dict`
+- [x] `Line(numero, texto)` defined with `from_dict` + `to_dict`
+- [x] `Transcription(linhas, total_linhas_validas, observacoes_visuais)` defined with `from_dict` + `to_dict`
+- [x] `DetectedQuestion(label, texto)` defined with `from_dict`
+- [x] `TranscriptionResponse(document_id, document_type, transcription, questions=None)` defined with `from_dict` (`questions` defaults `None`)
+- [x] `Step(step, title, maximum_points, awarded_points, rationale)` defined with `from_dict`
+- [x] `QuestionResult(label, key_source, derived_answer=None, score, max_score, steps, feedback)` defined with `from_dict`
+- [x] `EvaluationResult(questions, total_score, total_max_score)` and `EvaluationResponse(record_id, result)` defined with `from_dict` (nested)
+- [x] `FileReference(position, original_filename)`, `DocumentReference(id, kind, files)`, `HistoryItem(id, created_at, total_score)`, `HistoryQuestion(label, text, response_section, answer_key_section)`, `HistoryRecord(id, created_at, response_document, statement_document, answer_key_document, questions, results)` defined with `from_dict`
+- [x] `ConfirmedQuestion(label, statement, max_score)` and `EvaluationRequest(response_document_id, statement_document_id, answer_key_document_id, response_transcription, answer_key_transcription, questions)` defined with `to_dict`
+- [x] `Export(content, media_type, filename)` defined (local, no dict methods)
+- [x] `UPLOADED = "uploaded"` and `AI_DERIVED = "ai_derived"` module constants defined
+- [x] `from_dict` is strict: a missing required key raises `KeyError`
+- [x] Unit tests written (in `tests/test_ui_models.py`, fixtures built in-test): 20 test cases — `HealthInfo` round-trips; `Line` round-trips via `from_dict`+`to_dict`; `Transcription` round-trips nested `Line`s via `from_dict`+`to_dict`; `DetectedQuestion` round-trips `label`/`texto`; `TranscriptionResponse` defaults `questions=None` when absent; `TranscriptionResponse` round-trips a populated `questions` list; `ConfirmedQuestion.to_dict` emits `{label, statement, max_score}`; `Step` round-trips its five fields; `QuestionResult` round-trips `key_source="uploaded"` with `derived_answer=None`; `QuestionResult` round-trips `key_source="ai_derived"` with a non-null `derived_answer`; `EvaluationResult` round-trips `questions` + `total_score`/`total_max_score`; `EvaluationResponse` round-trips a nested `EvaluationResult`; `FileReference` round-trips; `DocumentReference` round-trips an ordered `files` list; `HistoryItem` round-trips; `HistoryQuestion` round-trips a `None` `answer_key_section`; `HistoryRecord` round-trips documents + questions + results; `EvaluationRequest.to_dict` emits the full envelope with `null` optional fields; a missing required key raises `KeyError`; `Export` holds its three fields — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 20 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
