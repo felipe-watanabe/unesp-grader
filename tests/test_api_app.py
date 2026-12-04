@@ -48,9 +48,7 @@ def test_localhost_origin_is_allowed(app: FastAPI) -> None:
     assert response.headers.get("access-control-allow-origin") == origin
 
 
-def test_oversized_body_is_rejected_with_413(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_oversized_body_is_rejected_with_413(app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     """API-04: a body above the cap is rejected with a pt-BR 413 detail."""
     monkeypatch.setattr("src.api.main.MAX_BODY_BYTES", 32)
 
@@ -74,6 +72,7 @@ def test_openapi_is_served_and_lists_health(app: FastAPI) -> None:
 
 def test_gateway_transient_error_maps_to_502(app: FastAPI) -> None:
     """Gateway failures exhaust retries into a pt-BR 502 response."""
+
     @app.get("/_test/transient")
     async def _transient() -> None:
         raise GatewayTransientError(503)
@@ -86,6 +85,7 @@ def test_gateway_transient_error_maps_to_502(app: FastAPI) -> None:
 
 def test_config_error_maps_to_500_without_leaking_details(app: FastAPI) -> None:
     """Missing server configuration maps to a pt-BR 500 with no internals."""
+
     @app.get("/_test/config")
     async def _config() -> None:
         raise GatewayConfigError("GATEWAY_PROVIDER ausente")

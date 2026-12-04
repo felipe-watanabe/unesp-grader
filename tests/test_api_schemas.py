@@ -262,9 +262,7 @@ def test_evaluation_request_requires_response_transcription() -> None:
         EvaluationRequest.model_validate(
             {
                 "response_document_id": 1,
-                "questions": [
-                    {"label": "1", "statement": "Resolva a equação.", "max_score": 2.0}
-                ],
+                "questions": [{"label": "1", "statement": "Resolva a equação.", "max_score": 2.0}],
             }
         )
 
