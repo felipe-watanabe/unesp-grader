@@ -5,13 +5,16 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from src.core.config import Settings
 from src.pipeline.transcriber import (
     FIGURA_MARKER,
     ILEGIVEL_MARKER,
     RASURA_MARKER,
     SYSTEM_PROMPT,
     Transcription,
+    TranscriptionConfigError,
     TranscriptionLine,
+    resolve_ocr_model,
 )
 
 
@@ -128,3 +131,32 @@ def test_marker_constants_have_exact_values_and_appear_in_prompt() -> None:
     assert RASURA_MARKER in SYSTEM_PROMPT
     assert ILEGIVEL_MARKER in SYSTEM_PROMPT
     assert FIGURA_MARKER in SYSTEM_PROMPT
+
+
+def test_resolve_ocr_model_returns_configured_model() -> None:
+    """TRSC-06: a non-empty ``OCR_MODEL`` is used as-is."""
+    settings = Settings(ocr_model="deepseek-flash", ocr_model_fallbacks="backup-model")
+
+    assert resolve_ocr_model(settings) == "deepseek-flash"
+
+
+def test_resolve_ocr_model_falls_back_to_first_entry() -> None:
+    """TRSC-06: an empty ``OCR_MODEL`` selects the first fallback."""
+    settings = Settings(ocr_model="", ocr_model_fallbacks="deepseek-flash")
+
+    assert resolve_ocr_model(settings) == "deepseek-flash"
+
+
+def test_resolve_ocr_model_skips_blank_fallback_entries() -> None:
+    """TRSC-06: blank entries in the comma-separated chain are skipped."""
+    settings = Settings(ocr_model="", ocr_model_fallbacks="a,, b")
+
+    assert resolve_ocr_model(settings) == "a"
+
+
+def test_resolve_ocr_model_raises_when_nothing_is_configured() -> None:
+    """TRSC-06: fail fast when neither ``OCR_MODEL`` nor the fallbacks resolve."""
+    settings = Settings(ocr_model="", ocr_model_fallbacks="")
+
+    with pytest.raises(TranscriptionConfigError, match="OCR_MODEL"):
+        resolve_ocr_model(settings)

@@ -194,12 +194,12 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `TranscriptionConfigError(Exception)` defined with a clear message naming the missing `OCR_MODEL`
-- [ ] `resolve_ocr_model(settings: Settings | None = None) -> str` returns `settings.ocr_model` when non-empty, else the first non-empty entry of the comma-separated `settings.ocr_model_fallbacks` (split on `,`, whitespace-trimmed)
-- [ ] Raises `TranscriptionConfigError` when `settings.ocr_model` is empty and `ocr_model_fallbacks` yields no non-empty entry
-- [ ] Unit tests written (in `tests/test_transcriber.py`, using a `Settings` built in-test, no network): 4 test cases — non-empty `ocr_model` returned as-is; empty `ocr_model` → first `ocr_model_fallbacks` entry; multi-entry fallback chain skips blank entries (e.g. `"a,, b"` → `a`); empty model + empty fallbacks → `TranscriptionConfigError` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `TranscriptionConfigError(Exception)` defined with a clear message naming the missing `OCR_MODEL`
+- [x] `resolve_ocr_model(settings: Settings | None = None) -> str` returns `settings.ocr_model` when non-empty, else the first non-empty entry of the comma-separated `settings.ocr_model_fallbacks` (split on `,`, whitespace-trimmed)
+- [x] Raises `TranscriptionConfigError` when `settings.ocr_model` is empty and `ocr_model_fallbacks` yields no non-empty entry
+- [x] Unit tests written (in `tests/test_transcriber.py`, using a `Settings` built in-test, no network): 4 test cases — non-empty `ocr_model` returned as-is; empty `ocr_model` → first `ocr_model_fallbacks` entry; multi-entry fallback chain skips blank entries (e.g. `"a,, b"` → `a`); empty model + empty fallbacks → `TranscriptionConfigError` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

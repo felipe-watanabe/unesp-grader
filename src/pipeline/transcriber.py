@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from src.core.config import Settings, get_settings
+
 RASURA_MARKER = "[RASURA]"
 ILEGIVEL_MARKER = "[ILEGÍVEL]"
 FIGURA_MARKER = "[FIGURA]"
@@ -63,3 +65,29 @@ class Transcription(BaseModel):
     linhas: list[TranscriptionLine]
     total_linhas_validas: int
     observacoes_visuais: list[str] = Field(default_factory=list)
+
+
+class TranscriptionConfigError(Exception):
+    """Raised when no OCR model can be resolved from configuration."""
+
+
+def resolve_ocr_model(settings: Settings | None = None) -> str:
+    """Return the configured OCR model, walking the fallback chain if needed.
+
+    ``settings.ocr_model`` wins when set; otherwise the first non-empty entry of
+    ``settings.ocr_model_fallbacks`` is used. Raises ``TranscriptionConfigError``
+    when neither resolves.
+    """
+    resolved = settings if settings is not None else get_settings()
+
+    model = resolved.ocr_model.strip()
+    if model:
+        return model
+
+    for fallback in resolved.ocr_model_fallback_list:
+        if fallback:
+            return fallback
+
+    raise TranscriptionConfigError(
+        "Nenhum modelo de OCR configurado: defina OCR_MODEL ou OCR_MODEL_FALLBACKS."
+    )
