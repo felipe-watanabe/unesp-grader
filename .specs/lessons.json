@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 5,
+  "next_id": 7,
   "lessons": [
     {
       "id": "L-001",
@@ -76,6 +76,42 @@
       ],
       "created": "2026-12-04T00:33:36Z",
       "last_seen": "2026-12-04T00:33:36Z"
+    },
+    {
+      "id": "L-005",
+      "key": "surviving_mutant::test every provider specific branch of a client factory for its resolved base url and headers not only a representative happy path",
+      "text": "Test every provider-specific branch of a client factory for its resolved base URL and headers, not only a representative happy path",
+      "signal": "surviving_mutant",
+      "scope": "gateway",
+      "status": "candidate",
+      "features": [
+        "03-gateway"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/gateway/client.py:41 (gateway)"
+      ],
+      "created": "2026-12-04T00:53:51Z",
+      "last_seen": "2026-12-04T00:53:51Z"
+    },
+    {
+      "id": "L-006",
+      "key": "surviving_mutant::test the accepted branch of each url validation rule in addition to the rejected branch",
+      "text": "Test the accepted branch of each URL validation rule in addition to the rejected branch",
+      "signal": "surviving_mutant",
+      "scope": "gateway",
+      "status": "candidate",
+      "features": [
+        "03-gateway"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/gateway/providers.py:97 (gateway)"
+      ],
+      "created": "2026-12-04T00:53:51Z",
+      "last_seen": "2026-12-04T00:53:51Z"
     }
   ]
 }

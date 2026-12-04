@@ -38,6 +38,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: src/core/secrets.py:20 (src/core/secrets.py)
 - last seen: 2026-12-04T00:33:36Z
 
+### L-005 - Test every provider-specific branch of a client factory for its resolved base URL and headers, not only a representative happy path
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `gateway` · harmful: 0
+- features: 03-gateway
+- evidence: src/gateway/client.py:41 (gateway)
+- last seen: 2026-12-04T00:53:51Z
+
+### L-006 - Test the accepted branch of each URL validation rule in addition to the rejected branch
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `gateway` · harmful: 0
+- features: 03-gateway
+- evidence: src/gateway/providers.py:97 (gateway)
+- last seen: 2026-12-04T00:53:51Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
