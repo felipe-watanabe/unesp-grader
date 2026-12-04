@@ -8,40 +8,69 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ---
 
-**Design**: none — 07-persistence is a Medium feature; no separate `design.md` is warranted. Design decisions are recorded inline below and in each task.
+**Design**: none — 07-persistence is a Medium feature; no separate `design.md` is warranted. The full six-table schema and every design decision are recorded inline below and in each task.
 
 **Status**: Draft
 
 ---
 
+> **Scope note (updated spec).** This regeneration replaces the stale single-document/single-result flow with the UPDATED spec: multi-document storage (PERS-04/05 — response, statement, and answer-key documents, each possibly MULTIPLE files), and questions + per-question results (PERS-06/07). The schema below therefore models documents as two tables (`documents` + `document_files`), the session's transcriptions as three columns, and detected questions + per-question results as two child tables.
+
 ## Inline design decisions
 
-- **Modules & API**: three modules under a new `src/db` package — `repository.py` (SQLite: connection, schema/migration, OCR cache, document references, grading sessions), `storage.py` (filesystem: save uploaded documents under `uploads`, SHA-256, dimension cap), and `cache_key.py` (pure cache-key composition). `src/db/__init__.py` is an empty package marker. Downstream (`09-api`, future pipeline wiring) imports via `from src.db.repository import open_repository, Repository`, `from src.db.storage import save_document, DocumentTooLargeError`, and `from src.db.cache_key import cache_key_for`.
+- **Modules & API**: three modules under a new `src/db` package — `repository.py` (SQLite: connection, schema/migration, OCR cache, document/file references, questions + per-question results, sessions), `storage.py` (filesystem: save one uploaded file under `uploads`, SHA-256, dimension cap), and `cache_key.py` (pure cache-key composition). `src/db/__init__.py` is an empty package marker. Downstream (`09-api`, `08-export`) imports via `from src.db.repository import open_repository, Repository`, `from src.db.storage import save_document_file, DocumentTooLargeError`, and `from src.db.cache_key import cache_key_for`.
 - **Storage paths (PERS-01)**: `get_data_dir()` returns `Path(platformdirs.user_data_dir("unesp-grader"))`; `get_db_path()` returns `get_data_dir() / "unesp_grader.db"`; `get_uploads_dir()` returns `get_data_dir() / "uploads"`. No database or document file is ever written to the CWD.
 - **Async + single-writer (PERS-01)**: one `aiosqlite.Connection` per `Repository`, opened against the resolved DB path with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`. The connection is the single writer; every write method acquires a module-scoped `asyncio.Lock` so concurrent tasks never interleave a multi-statement write. Reads do not take the lock (SQLite permits concurrent readers).
-- **Schema versioning (PERS-06)**: SQLite's native `PRAGMA user_version` is the `schema_version` field. `SCHEMA_VERSION = 1` is a module constant; `_migrate()` reads `user_version`, applies the full schema when it is `0` (fresh), then sets it to `SCHEMA_VERSION`. A DB with `user_version > SCHEMA_VERSION` raises a clear error (refuse to downgrade). Non-destructive, incremental.
-- **Schema (three tables)**: `transcription_cache(cache_key TEXT PRIMARY KEY, transcription_json TEXT NOT NULL, created_at TEXT NOT NULL)`; `documents(id INTEGER PRIMARY KEY AUTOINCREMENT, storage_path TEXT NOT NULL, sha256 TEXT NOT NULL, original_filename TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL)`; `grading_sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, student_answer_doc_id INTEGER NULL, answer_key_doc_id INTEGER NULL, transcription_json TEXT NOT NULL, evaluation_json TEXT NOT NULL)`. The DB stores only references/checksums (never document bytes); document bytes live under `uploads`.
-- **OCR cache (PERS-02/03)**: the cache key is `sha256(<enhanced-image PNG bytes>) : <OCR_MODEL> : <preprocessor_version>` composed by the pure `cache_key_for()`. The SHA-256 is over the **enhanced** grayscale derivative (the image Stage 1 OCR actually consumes, per 04-vision's contract). The repository stores/returns full `Transcription` objects (serialized via `model_dump_json()` / `model_validate_json()`), so a cache hit returns the transcription with no OCR invocation.
-- **DTOs**: `@dataclass(frozen=True)` records `StoredDocument`, `DocumentRecord`, `SessionSummary`, `SessionRecord` live in `repository.py`/`storage.py` (lightweight DTOs, unlike the Pydantic models they wrap). Pydantic `Transcription` and `GradingResult` are imported from `src.pipeline` for typed (de)serialization.
-- **Document storage (PERS-04/05)**: `save_document(data, *, original_filename, kind)` writes bytes to `get_uploads_dir()` (created on first use), computes the SHA-256, and returns a `StoredDocument` reference. `kind` is `"student_answer"` or `"answer_key"` — both live under the same `uploads` dir. A dimension cap (`MAX_UPLOAD_DIMENSION`) rejects oversized documents before any write.
+- **Schema versioning (PERS-08)**: SQLite's native `PRAGMA user_version` is the `schema_version` field. `SCHEMA_VERSION = 1` is a module constant; `_migrate()` reads `user_version`, applies the full schema when it is `0` (fresh), then sets it to `SCHEMA_VERSION`. A DB with `user_version > SCHEMA_VERSION` raises a clear error (refuse to downgrade). Non-destructive, incremental.
+- **Schema (six tables)**: a document is a *logical* entity (one row in `documents`) composed of one or more *files* (rows in `document_files`, ordered by `position`). The DB stores only references/checksums (never document bytes); bytes live under `uploads`.
+
+  ```
+  transcription_cache(cache_key TEXT PRIMARY KEY, transcription_json TEXT NOT NULL, created_at TEXT NOT NULL)
+  documents(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, created_at TEXT NOT NULL)
+  document_files(id INTEGER PRIMARY KEY AUTOINCREMENT, document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+                 position INTEGER NOT NULL, storage_path TEXT NOT NULL, sha256 TEXT NOT NULL, original_filename TEXT NOT NULL)
+  sessions(id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
+           response_document_id INTEGER REFERENCES documents(id), statement_document_id INTEGER REFERENCES documents(id),
+           answer_key_document_id INTEGER REFERENCES documents(id),
+           response_transcription_json TEXT NOT NULL, statement_transcription_json TEXT, answer_key_transcription_json TEXT)
+  questions(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL, label TEXT NOT NULL, text TEXT NOT NULL,
+            response_section TEXT NOT NULL, answer_key_section TEXT)
+  question_results(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+                   question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE, key_source TEXT NOT NULL,
+                   derived_answer TEXT, score REAL NOT NULL, max_score REAL NOT NULL, steps_json TEXT NOT NULL, feedback TEXT NOT NULL)
+  ```
+
+  `documents.kind` is one of `"response"`, `"statement"`, `"answer_key"` (enforced by a `CHECK`). `question_results.key_source` is the reference-answer flag (`"uploaded"` | `"ai_derived"`); `steps_json` is the serialized `list[StepFeedback]` carrying partial credit (`awarded_points`/`maximum_points`) and per-step rationale.
+- **OCR cache (PERS-02/03)**: the cache key is `sha256(<enhanced-image PNG bytes>) : <resolved OCR model> : <preprocessor_version>`, composed by the pure `cache_key_for()`. The repository stores/returns full `Transcription` objects (serialized via `model_dump_json()` / `model_validate_json()`), so a cache hit returns the transcription with no OCR invocation.
+- **DTOs**: `@dataclass(frozen=True)` records `StoredFile` (storage.py), and `FileRecord`, `DocumentRecord`, `QuestionRecord`, `SessionSummary`, `SessionRecord` (repository.py). Pydantic `Transcription` (`src/pipeline/transcriber.py`), `Question` (`src/pipeline/questions.py`), and `QuestionResult`/`StepFeedback`/`KeySource` (`src/pipeline/evaluator.py`) are imported for typed (de)serialization.
+- **Document storage (PERS-04/05)**: `save_document_file(data, *, original_filename)` writes one file's bytes to `get_uploads_dir()` (created on first use), computes its SHA-256, and returns a `StoredFile` reference. `save_document(kind, files)` groups an ordered list of `StoredFile`s into one `documents` row plus one `document_files` row per file (`position` = list order). A dimension cap (`MAX_UPLOAD_DIMENSION`) rejects oversized images before any write.
+- **Questions & results (PERS-06/07)**: `save_questions(session_id, questions, response_sections, answer_key_sections)` stores each detected `Question` (`label` + `text`, mapped from `.texto`) together with its matched response and answer-key sections — from `05-transcription`'s `match_sections()` outputs, `response_sections[label]` and `answer_key_sections[label]`, defaulting to `""` (empty response/no match) and `NULL` (answer key absent) — and returns a `{label -> question_id}` map. `save_question_results(session_id, results, question_ids)` stores one `question_results` row per `QuestionResult`, linking to its detected question via the map and persisting `key_source`, `derived_answer`, `score`, `max_score`, `steps_json` (partial credit + rationale), and `feedback`.
+- **Session shape**: `create_session(...)` records the session row (document refs + up to three transcriptions), then the detected questions and per-question results. The answer-key reference (`answer_key_document_id`) is stored alongside the evaluation in the same row; it may be `None` (optional answer key).
 
 ## Open decisions (surface before Execute — do not silently resolve)
 
-1. **Which image the OCR cache keys on — enhanced vs original.** Chosen: the **enhanced** grayscale CLAHE derivative, because Stage 1 OCR consumes `ProcessedImageDataUrls.enhanced` (04-vision's decided contract). The spec says "preprocessed-image SHA-256" (singular); if the cache should instead key on the colour `original`, only the SHA-256 source changes. Confirm **enhanced**.
-2. **How the preprocessor version is captured.** The cache key needs a `preprocessor_version` but 04-vision does not yet expose one. Chosen default: `04-vision` adds a `PREPROCESSOR_VERSION = "1"` module constant to `src/vision/preprocessor.py`, and 07 imports it. If 04-vision is not changed, 07 defines its own constant (coupled to the CLAHE params) — that risks drift. Confirm the `04-vision` constant.
-3. **SHA-256 input byte source.** Chosen: the **PNG bytes** of the enhanced image (the deterministic `image_to_data_url` encoding), so the cache key is stable across runs. Alternative: hash the Base64 payload string. Confirm PNG bytes.
-4. **Dimension cap value + PDF applicability (edge case).** Chosen: `MAX_UPLOAD_DIMENSION = 8000` px, enforced on image uploads via Pillow dimensions; PDF page-dimension checking is deferred (rasterization lives in 04-vision, not 07). The spec edge case ("reject before storage") is generic; the exact px value and whether PDFs are checked are open. Confirm `8000` + image-only.
-5. **Async test mechanism.** Chosen: `pytest-asyncio` in `asyncio_mode = "auto"` (implied by 03-gateway/05-transcription tests using `AsyncMock`), with the `integration` marker from `AGENTS.md`. If pytest-asyncio is not added to 01-platform, tests wrap calls in `asyncio.run()`. Confirm the plugin is present.
+1. **"A document = multiple files" model.** Chosen: two tables — `documents` (logical) + `document_files` (one row per file, `position` = order). Alternative: a single flattened table keyed by `(document_id, position)`. Confirm the two-table split.
+2. **Which transcriptions a session stores.** Chosen: the response transcription is required (`response_transcription_json NOT NULL`); statement and answer-key transcriptions are nullable columns, because AD-004 makes all three first-class transcribed documents. Alternative: store only the response transcription. Confirm three columns (vs response-only).
+3. **Result → question linkage.** Chosen: link by `label` — `save_questions` returns `{label -> question_id}`; `save_question_results` keys each result's `question_id` off `result.label`. Confirmed questions are a subset of detected questions, so every result maps to a detected question; an unknown label is a data-integrity error. Confirm label-based linkage.
+4. **`image_sha256` byte source.** The cache key hashes the **enhanced grayscale CLAHE PNG bytes** (what Stage 1 OCR consumes, per 04-vision's decided contract). The SHA-256 is computed by the *caller* (pipeline wiring), not 07; `cache_key_for()` takes the hex string. Confirm enhanced-PNG-bytes + caller-computed.
+5. **`OCR_MODEL` component.** Chosen: the **resolved** model slug (post-fallback, from 05-transcription's `resolve_ocr_model`), supplied by the caller, so the cache matches what actually ran. Confirm resolved (not the raw `settings.ocr_model`).
+6. **`preprocessor_version` source.** 04-vision exposes `PREPROCESSOR_VERSION = "1"` in `src/vision/preprocessor.py`; the caller passes it into `cache_key_for()`. Confirm that constant is the source (07 does not define its own).
+7. **`SessionSummary.total_score` for result-less sessions.** Chosen: `float`, computed as `sum(score)` over `question_results`, `0.0` when the session has no results (edge case: "no confirmed questions"). A `None` sentinel would distinguish "no results" from "scored zero"; confirm `0.0` is acceptable for the MVP history list.
+8. **Dimension cap value + PDF applicability.** Chosen: `MAX_UPLOAD_DIMENSION = 8000` px, enforced on image uploads via Pillow dimensions; PDF page-dimension checking is deferred (rasterization lives in 04-vision, not 07). Confirm `8000` + image-only.
+9. **Question text field naming.** Chosen: the DB column and `QuestionRecord` use English `text`, mapped from 05-transcription's `Question.texto`. Confirm the English field name (consistent with the language mandate).
+10. **Evaluation totals.** Chosen: `total_score`/`total_max_score` are NOT stored as columns — they are recomputed from `question_results` (and `get_session` reconstructs the `list[QuestionResult]`, letting 08-export rebuild `EvaluationResult`). Confirm recompute-not-store.
+11. **Async test mechanism.** Chosen: `pytest-asyncio` in `asyncio_mode = "auto"` (as assumed by 03-gateway/05-transcription), with the `integration` marker from `AGENTS.md`. If pytest-asyncio is not added by 01-platform, tests wrap calls in `asyncio.run()`. Confirm the plugin is present.
 
 ## Test Coverage Matrix
 
-> Generated from `AGENTS.md` (project guidelines: pytest + mypy + ruff; tests authored in every task, executed only in the final Test Execution phase) and the spec. The repository layer is `integration`: real `aiosqlite` against a `tmp_path` DB file and a `tmp_path` uploads dir — no shared state, no network, no live model calls. Only the pure cache-key composition helper is `unit`. All test files are new under `tests/`.
+> Generated from `AGENTS.md` (project guidelines: pytest + mypy + ruff; tests authored in every task, executed only in the final Test Execution phase) and the spec. The repository layer is `integration`: real `aiosqlite` against a `tmp_path` DB file and a `tmp_path` uploads dir — no shared state, no network, no live model calls. Document storage (filesystem + SHA-256 + dimension cap) is also `integration`. Only the pure cache-key composition helper is `unit`. All test files are new under `tests/`.
 
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command (used only in the Test Execution phase) |
 | --- | --- | --- | --- | --- |
 | Cache-key helper (`cache_key_for`) | unit | PERS-02 1:1 — deterministic composition; each of the three components (SHA-256, model, version) changes the key; unambiguous separator/order | `tests/test_cache_key.py` | `pytest -q -m "not integration"` |
-| Repository (`open_repository`, `Repository`: connection, schema/migration, cache get/put, document references, session create/list/get) | integration | PERS-01/02/03/04/05/06/07 1:1 to ACs + both listed edge cases (uploads-dir creation, dimension-cap rejection) — WAL set, `user_version` migration, cache round-trip + miss + overwrite, reference/checksum only, answer-key reference recorded with the evaluation, newest-first history | `tests/test_repository.py` | `pytest -q -m integration` |
-| Document storage (`save_document`, `DocumentTooLargeError`) | integration | PERS-04/05 + uploads-dir edge + dimension-cap edge — bytes round-trip to disk, SHA-256 matches, oversized rejected before write | `tests/test_storage.py` | `pytest -q -m integration` |
+| Repository (`open_repository`, `Repository`: connection, schema/migration, cache get/put, document/file references, questions + per-question results, session create/list/get) | integration | PERS-01/02/03/04/05/06/07/08/09 1:1 to ACs + the three listed edge cases (uploads-dir creation, dimension-cap rejection, no-confirmed-questions) — WAL set, `user_version` migration, cache round-trip + miss + overwrite, multi-file references ordered by position, checksum-only, answer-key reference recorded with the evaluation, questions (with matched response/answer-key sections) + per-question results persisted and linked, newest-first history | `tests/test_repository.py` | `pytest -q -m integration` |
+| Document storage (`save_document_file`, `DocumentTooLargeError`) | integration | PERS-04 + uploads-dir edge + dimension-cap edge — bytes round-trip to disk, SHA-256 matches, oversized rejected before write | `tests/test_storage.py` | `pytest -q -m integration` |
 
 ## Gate Check Commands
 
@@ -68,7 +97,7 @@ Phases are ordered and run sequentially - each phase completes before the next b
 
 **Worker profile**: judgement
 
-The data-directory/path helpers, the `Repository` connection lifecycle (aiosqlite, WAL, foreign keys, single-writer lock), and the versioned schema with non-destructive migration. This is PERS-01 (storage + WAL + single-writer) and PERS-06 (schema versioning).
+The data-directory/path helpers, the `Repository` connection lifecycle (aiosqlite, WAL, foreign keys, single-writer lock), and the six-table versioned schema with non-destructive migration. This is PERS-01 (storage + WAL + single-writer) and PERS-08 (schema versioning).
 
 ```
 T1 -> T2
@@ -84,24 +113,34 @@ The pure cache-key composition helper, then the repository's cache get/put metho
 T3 -> T4
 ```
 
-### Phase 3: Document storage & sessions
+### Phase 3: Document storage
 
 **Worker profile**: judgement
 
-Filesystem storage of uploaded documents (uploads dir, SHA-256, dimension cap), the DB reference recording, the session create path (answer-key reference recorded with the evaluation), and the history list/retrieve API. This is PERS-04, PERS-05, and PERS-07.
+Filesystem storage of a single uploaded file (uploads dir, SHA-256, dimension cap), then the DB reference recording that groups an ordered list of files into a logical document. This is PERS-04 (multi-file documents, references/checksums only).
 
 ```
-T5 -> T6 -> T7 -> T8
+T5 -> T6
 ```
 
-### Phase 4: Test Execution
+### Phase 4: Questions, results & sessions
+
+**Worker profile**: judgement
+
+Persisting detected questions and their per-question results, the `create_session()` composition path (document refs + transcriptions + questions + results, answer-key reference recorded with the evaluation), and the history list/retrieve API. This is PERS-05, PERS-06, PERS-07, and PERS-09.
+
+```
+T7 -> T8 -> T9
+```
+
+### Phase 5: Test Execution
 
 **Worker profile**: test-execution
 
 Reserved final phase. The only place tests are executed.
 
 ```
-T9 -> T10 -> T11
+T10 -> T11 -> T12
 ```
 
 ---
@@ -139,14 +178,14 @@ T9 -> T10 -> T11
 
 ---
 
-### T2: Add schema + versioned migration to `repository.py`
+### T2: Add six-table schema + versioned migration to `repository.py`
 
-**What**: The `SCHEMA_VERSION` constant, the three-table schema, and `_migrate()` using `PRAGMA user_version` for non-destructive migration, invoked from `connect()`.
+**What**: The `SCHEMA_VERSION` constant, the six-table schema, and `_migrate()` using `PRAGMA user_version` for non-destructive migration, invoked from `connect()`.
 **Where**: `src/db/repository.py`
 **Depends on**: T1
 **Reuses**: `src/db/repository.py` (`Repository.connect`, module/package)
 
-**Requirement**: PERS-06
+**Requirement**: PERS-08
 
 **Tools**:
 - MCP: NONE
@@ -155,10 +194,10 @@ T9 -> T10 -> T11
 **Done when**:
 
 - [ ] `SCHEMA_VERSION = 1` module constant defined
-- [ ] `_create_schema(conn)` executes `CREATE TABLE IF NOT EXISTS` for `transcription_cache`, `documents`, and `grading_sessions` (columns exactly as in the inline design decisions)
+- [ ] `_create_schema(conn)` executes `CREATE TABLE IF NOT EXISTS` for `transcription_cache`, `documents`, `document_files`, `sessions`, `questions`, and `question_results` (columns exactly as in the inline design decisions; `documents.kind` has a `CHECK` for `response|statement|answer_key`)
 - [ ] `_migrate(conn)` reads `PRAGMA user_version`; when `0` it runs `_create_schema` and sets `user_version = SCHEMA_VERSION`; when `0 < user_version < SCHEMA_VERSION` it applies incremental migrations; when `user_version > SCHEMA_VERSION` it raises a clear error (refuse to downgrade)
 - [ ] `connect()` calls `_migrate()` after opening the connection and setting pragmas
-- [ ] Integration tests written (in `tests/test_repository.py`): 4 test cases — fresh connect leaves `PRAGMA user_version == SCHEMA_VERSION`; fresh connect creates all three tables (query `sqlite_master`); re-opening the same DB is idempotent (no error, `user_version` unchanged); a DB pre-set to `user_version > SCHEMA_VERSION` raises the migration error — compile, not executed
+- [ ] Integration tests written (in `tests/test_repository.py`): 4 test cases — fresh connect leaves `PRAGMA user_version == SCHEMA_VERSION`; fresh connect creates all six tables (query `sqlite_master`); re-opening the same DB is idempotent (no error, `user_version` unchanged); a DB pre-set to `user_version > SCHEMA_VERSION` raises the migration error — compile, not executed
 - [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
 - [ ] Test count: 4 test cases declared (no silent deletions)
 
@@ -221,14 +260,14 @@ T9 -> T10 -> T11
 
 ---
 
-### T5: Add `save_document()` + `DocumentTooLargeError` to `storage.py`
+### T5: Add `save_document_file()` + `DocumentTooLargeError` + `StoredFile` to `storage.py`
 
-**What**: Filesystem document storage — write uploaded bytes under `uploads` (creating it on first use), compute SHA-256, and reject oversized documents before any write.
+**What**: Filesystem document storage — write one uploaded file's bytes under `uploads` (creating it on first use), compute its SHA-256, and reject oversized images before any write.
 **Where**: `src/db/storage.py`
 **Depends on**: T1
 **Reuses**: `src/db/repository.py` (`get_uploads_dir` from T1); `hashlib.sha256`, `Pillow` (image dimensions)
 
-**Requirement**: PERS-04, PERS-05 (persist student-answer and answer-key documents under the same `uploads` dir), plus both listed edge cases (uploads-dir creation, dimension-cap rejection)
+**Requirement**: PERS-04 (persist each uploaded file under the same `uploads` dir), plus both listed edge cases (uploads-dir creation, dimension-cap rejection)
 
 **Tools**:
 - MCP: NONE
@@ -236,10 +275,10 @@ T9 -> T10 -> T11
 
 **Done when**:
 
-- [ ] `MAX_UPLOAD_DIMENSION` module constant defined (default `8000`, see Open decision 4)
+- [ ] `MAX_UPLOAD_DIMENSION` module constant defined (default `8000`, see Open decision 8)
 - [ ] `DocumentTooLargeError(Exception)` defined with a clear pt-BR message naming the document
-- [ ] `@dataclass(frozen=True) StoredDocument` defined with `storage_path: str`, `sha256: str`, `original_filename: str`, `kind: str`
-- [ ] `save_document(data: bytes, *, original_filename: str, kind: str) -> StoredDocument` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a file under it, and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
+- [ ] `@dataclass(frozen=True) StoredFile` defined with `storage_path: str`, `sha256: str`, `original_filename: str`
+- [ ] `save_document_file(data: bytes, *, original_filename: str) -> StoredFile` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a file under it, and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
 - [ ] The DB is never touched here — only the filesystem and a checksum (file bytes stay out of the DB)
 - [ ] Integration tests written (in `tests/test_storage.py`, real filesystem under `tmp_path`, no DB): 5 test cases — the file is written under `uploads` and the directory is created on first use; the returned `sha256` equals `hashlib.sha256(data).hexdigest()`; the on-disk bytes round-trip to the original; an image exceeding `MAX_UPLOAD_DIMENSION` raises `DocumentTooLargeError` and writes nothing; an image within the cap is stored successfully — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
@@ -250,12 +289,12 @@ T9 -> T10 -> T11
 
 ---
 
-### T6: Add document-reference methods to `repository.py`
+### T6: Add document/file-reference methods to `repository.py`
 
-**What**: `save_document_reference()` / `get_document()` on `Repository` — record only the file reference and checksum in the `documents` table (never the bytes).
+**What**: `save_document()` / `get_document()` on `Repository` — group an ordered list of `StoredFile`s into one logical document (`documents` row + one `document_files` row per file) and retrieve it; the DB holds only references/checksums.
 **Where**: `src/db/repository.py`
 **Depends on**: T2, T5
-**Reuses**: `src/db/repository.py` (`documents` table from T2, single-writer lock); `src/db/storage.py` (`StoredDocument` from T5)
+**Reuses**: `src/db/repository.py` (`documents` + `document_files` tables from T2, single-writer lock); `src/db/storage.py` (`StoredFile` from T5)
 
 **Requirement**: PERS-04
 
@@ -265,79 +304,108 @@ T9 -> T10 -> T11
 
 **Done when**:
 
-- [ ] `@dataclass(frozen=True) DocumentRecord` defined with `id: int`, `storage_path: str`, `sha256: str`, `original_filename: str`, `kind: str`
-- [ ] `async save_document_reference(stored: StoredDocument) -> int` inserts a row (storage path, checksum, filename, kind) and returns the new id
-- [ ] `async get_document(document_id: int) -> DocumentRecord | None` returns the recorded reference (or `None`)
-- [ ] The `documents` table holds only reference/checksum columns — no document bytes are stored
-- [ ] Integration tests written (in `tests/test_repository.py`): 3 test cases — `save_document_reference` returns an id and inserts a row; `get_document(id)` returns the stored reference (path/sha256/filename/kind); the stored `sha256` is 64 hex chars and the table has no bytes/blob column — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 3 test cases declared (no silent deletions)
-
-**Tests**: integration
-**Gate**: compile
-
----
-
-### T7: Add `create_session()` to `repository.py`
-
-**What**: `create_session()` on `Repository` — record a full grading session (student-answer reference, answer-key reference, transcription, evaluation), with the answer-key reference recorded with the evaluation.
-**Where**: `src/db/repository.py`
-**Depends on**: T2, T6
-**Reuses**: `src/db/repository.py` (`grading_sessions` table from T2, single-writer lock, `DocumentRecord`); `src/pipeline/transcriber.py` (`Transcription`); `src/pipeline/evaluator.py` (`GradingResult`)
-
-**Requirement**: PERS-05
-
-**Tools**:
-- MCP: NONE
-- Skill: NONE
-
-**Done when**:
-
-- [ ] `async create_session(*, transcription: Transcription, evaluation: GradingResult, student_answer_doc_id: int | None = None, answer_key_doc_id: int | None = None, created_at: str | None = None) -> int` defined, serializing `transcription` and `evaluation` via `model_dump_json()` and returning the new session id
-- [ ] The answer-key document reference (`answer_key_doc_id`) is stored alongside the evaluation in the same row
-- [ ] An answer key may be absent (`answer_key_doc_id=None`), matching the optional answer-key contract
-- [ ] Integration tests written (in `tests/test_repository.py`, `Transcription`/`GradingResult` fixtures built in-test): 3 test cases — a session created with an `answer_key_doc_id` preserves it on retrieval; a session created without an answer key records a null reference; the evaluation round-trips (retrieved `GradingResult` equals the stored one) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 3 test cases declared (no silent deletions)
-
-**Tests**: integration
-**Gate**: compile
-
----
-
-### T8: Add history methods (`list_sessions`, `get_session`) to `repository.py`
-
-**What**: `list_sessions()` / `get_session()` on `Repository` — list past grading sessions newest-first and retrieve one by id.
-**Where**: `src/db/repository.py`
-**Depends on**: T7
-**Reuses**: `src/db/repository.py` (`grading_sessions` table, `create_session` from T7); `src/pipeline/transcriber.py` (`Transcription`); `src/pipeline/evaluator.py` (`GradingResult`)
-
-**Requirement**: PERS-07
-
-**Tools**:
-- MCP: NONE
-- Skill: NONE
-
-**Done when**:
-
-- [ ] `@dataclass(frozen=True) SessionSummary` defined (id, `created_at`, `total_score`)
-- [ ] `@dataclass(frozen=True) SessionRecord` defined (id, `created_at`, `student_answer_doc_id`, `answer_key_doc_id`, `transcription`, `evaluation`)
-- [ ] `async list_sessions() -> list[SessionSummary]` returns sessions newest-first (reverse insertion order)
-- [ ] `async get_session(session_id: int) -> SessionRecord | None` returns the full record (deserialized `Transcription` + `GradingResult` + document refs), or `None` for an unknown id
-- [ ] Integration tests written (in `tests/test_repository.py`): 3 test cases — after two `create_session` calls, `list_sessions()` returns them newest-first; `list_sessions()` on an empty DB returns `[]`; `get_session(id)` returns the full record and `get_session(unknown)` returns `None` — compile, not executed
+- [ ] `@dataclass(frozen=True) FileRecord` defined with `id: int`, `position: int`, `storage_path: str`, `sha256: str`, `original_filename: str`
+- [ ] `@dataclass(frozen=True) DocumentRecord` defined with `id: int`, `kind: str`, `files: tuple[FileRecord, ...]`
+- [ ] `async save_document(*, kind: str, files: list[StoredFile]) -> int` validates `kind` (`response|statement|answer_key`), inserts a `documents` row, inserts one `document_files` row per file (`position` = list order), and returns the new document id
+- [ ] `async get_document(document_id: int) -> DocumentRecord | None` returns the recorded document with its files ordered by `position` (or `None`)
+- [ ] The `documents`/`document_files` tables hold only reference/checksum columns — no document bytes are stored
+- [ ] Integration tests written (in `tests/test_repository.py`): 4 test cases — `save_document` with two files returns an id and inserts two `document_files` rows in position order; `get_document(id)` returns the stored document with ordered files (path/sha256/filename/position); the stored `sha256` values are 64 hex chars; the tables have no bytes/blob column — compile, not executed
 - [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 3 test cases declared (no silent deletions)
+- [ ] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build
 
 ---
 
-### T9: Run unit tests and fix failures
+### T7: Add question + per-question-result persistence to `repository.py`
+
+**What**: `save_questions()` / `save_question_results()` on `Repository` — store the detected questions (labels + text, plus each question's matched response and answer-key sections) and each question's result (score, partial credit, rationale, reference-answer flag), linked by label.
+**Where**: `src/db/repository.py`
+**Depends on**: T2
+**Reuses**: `src/db/repository.py` (`questions` + `question_results` tables from T2, single-writer lock); `src/pipeline/questions.py` (`Question`, `match_sections`); `src/pipeline/evaluator.py` (`QuestionResult`, `StepFeedback`, `KeySource`)
+
+**Requirement**: PERS-06, PERS-07
+
+**Tools**:
+- MCP: NONE
+- Skill: NONE
+
+**Done when**:
+
+- [ ] `async save_questions(session_id: int, questions: list[Question], response_sections: dict[str, str], answer_key_sections: dict[str, str]) -> dict[str, int]` inserts one `questions` row per detected question (`label` from `q.label`, `text` from `q.texto`, `response_section` from `response_sections.get(q.label, "")`, `answer_key_section` from `answer_key_sections.get(q.label)` — `NULL` when absent, `position` = list order) and returns `{label: question_id}`
+- [ ] `async save_question_results(session_id: int, results: list[QuestionResult], question_ids: dict[str, int]) -> None` inserts one `question_results` row per result, keying `question_id` off `question_ids[result.label]` and storing `key_source = result.key_source.value`, `derived_answer`, `score`, `max_score`, `steps_json` (serialized `list[StepFeedback]` — partial credit + rationale), and `feedback`
+- [ ] `key_source` is persisted as its string value (`"uploaded"` | `"ai_derived"`); `derived_answer` may be `NULL`
+- [ ] Integration tests written (in `tests/test_repository.py`, `Question`/`QuestionResult`/`StepFeedback` fixtures built in-test): 6 test cases — `save_questions` inserts two questions in order and returns `{"1": id1, "2": id2}`; `save_questions` stores each question's matched `response_section` and `answer_key_section` (an absent answer-key section is `NULL`); `save_question_results` links two results to the right questions by label; a result's `steps` round-trip via JSON (partial credit + rationale preserved); a result with `derived_answer=None` and `key_source=AI_DERIVED` round-trips; a result with `key_source=UPLOADED` and a non-null `derived_answer` round-trips — compile, not executed
+- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [ ] Test count: 6 test cases declared (no silent deletions)
+
+**Tests**: integration
+**Gate**: compile
+
+---
+
+### T8: Add `create_session()` to `repository.py`
+
+**What**: `create_session()` on `Repository` — record a full grading session: document references (response/statement/answer-key, each multi-file), up to three transcriptions, the detected questions, and the per-question results; the answer-key reference is recorded alongside the evaluation.
+**Where**: `src/db/repository.py`
+**Depends on**: T2, T6, T7
+**Reuses**: `src/db/repository.py` (`sessions` table from T2, single-writer lock, `save_document` from T6, `save_questions`/`save_question_results` from T7); `src/pipeline/transcriber.py` (`Transcription`); `src/pipeline/questions.py` (`Question`); `src/pipeline/evaluator.py` (`QuestionResult`)
+
+**Requirement**: PERS-04, PERS-05, PERS-06, PERS-07
+
+**Tools**:
+- MCP: NONE
+- Skill: NONE
+
+**Done when**:
+
+- [ ] `async create_session(*, response_document_id: int | None = None, statement_document_id: int | None = None, answer_key_document_id: int | None = None, response_transcription: Transcription, statement_transcription: Transcription | None = None, answer_key_transcription: Transcription | None = None, questions: list[Question], response_sections: dict[str, str], answer_key_sections: dict[str, str], results: list[QuestionResult] | None = None, created_at: str | None = None) -> int` defined, serializing transcriptions via `model_dump_json()`, running the whole multi-statement insert under the single-writer lock, and returning the new session id
+- [ ] The answer-key document reference (`answer_key_document_id`) is stored alongside the evaluation in the same session row; it may be `None` (optional answer key)
+- [ ] `save_questions` (with `response_sections`/`answer_key_sections`) and `save_question_results` are invoked with the label→id map; a session with no confirmed questions persists the documents + transcription and stores **no** result rows
+- [ ] Integration tests written (in `tests/test_repository.py`, fixtures built in-test): 4 test cases — a session created with response+statement+answer-key docs, 2 questions, and 2 results persists all three doc refs and 2 question + 2 result rows; a session without an answer key records a null `answer_key_document_id`; a session with questions but no results persists the transcription and stores 0 result rows; a session with empty questions and empty results persists documents + transcription with no question/result rows — compile, not executed
+- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [ ] Test count: 4 test cases declared (no silent deletions)
+
+**Tests**: integration
+**Gate**: compile
+
+---
+
+### T9: Add history methods (`list_sessions`, `get_session`) to `repository.py`
+
+**What**: `list_sessions()` / `get_session()` on `Repository` — list past grading sessions newest-first and retrieve one by id with its documents, transcriptions, questions, and per-question results.
+**Where**: `src/db/repository.py`
+**Depends on**: T8
+**Reuses**: `src/db/repository.py` (`sessions`/`documents`/`document_files`/`questions`/`question_results` tables, `create_session` from T8); `src/pipeline/transcriber.py` (`Transcription`); `src/pipeline/evaluator.py` (`QuestionResult`)
+
+**Requirement**: PERS-09
+
+**Tools**:
+- MCP: NONE
+- Skill: NONE
+
+**Done when**:
+
+- [ ] `@dataclass(frozen=True) QuestionRecord` defined (`label: str`, `text: str`, `response_section: str`, `answer_key_section: str | None`)
+- [ ] `@dataclass(frozen=True) SessionSummary` defined (`id: int`, `created_at: str`, `total_score: float`)
+- [ ] `@dataclass(frozen=True) SessionRecord` defined (`id: int`, `created_at: str`, `response_document: DocumentRecord | None`, `statement_document: DocumentRecord | None`, `answer_key_document: DocumentRecord | None`, `response_transcription: Transcription | None`, `statement_transcription: Transcription | None`, `answer_key_transcription: Transcription | None`, `questions: list[QuestionRecord]`, `results: list[QuestionResult]`)
+- [ ] `async list_sessions() -> list[SessionSummary]` returns sessions newest-first (reverse insertion order) with `total_score` = `sum(score)` over the session's results (`0.0` when none)
+- [ ] `async get_session(session_id: int) -> SessionRecord | None` returns the full record — document refs (+ ordered files), deserialized transcriptions, `questions` (each `QuestionRecord` carrying its matched `response_section` and `answer_key_section`), and `results` (each `QuestionResult` reconstructed with its label from the linked question, `steps` from `steps_json`, and `key_source` from its string value) — or `None` for an unknown id
+- [ ] Integration tests written (in `tests/test_repository.py`): 5 test cases — after two `create_session` calls, `list_sessions()` returns them newest-first with correct `total_score`; `list_sessions()` on an empty DB returns `[]`; `get_session(id)` returns the full record with documents/questions/results; `get_session(id)` returns each question's matched `response_section` and `answer_key_section`; `get_session(unknown)` returns `None` — compile, not executed
+- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [ ] Test count: 5 test cases declared (no silent deletions)
+
+**Tests**: integration
+**Gate**: build
+
+---
+
+### T10: Run unit tests and fix failures
 
 **What**: Execute the unit suite; triage and fix every failure.
 **Where**: project test suite (fixes touch only files implicated by a failure)
-**Depends on**: T8
+**Depends on**: T9
 **Reuses**: Gate Check Commands (`test-unit`)
 
 **Tools**:
@@ -355,11 +423,11 @@ T9 -> T10 -> T11
 
 ---
 
-### T10: Run integration tests and fix failures
+### T11: Run integration tests and fix failures
 
 **What**: Execute the integration suite (real `aiosqlite` against tmp dirs); triage and fix every failure.
 **Where**: project test suite (fixes touch only files implicated by a failure)
-**Depends on**: T9
+**Depends on**: T10
 **Reuses**: Gate Check Commands (`test-full`)
 
 **Tools**:
@@ -369,7 +437,7 @@ T9 -> T10 -> T11
 **Done when**:
 
 - [ ] `pytest -q -m integration` exits 0
-- [ ] Executed count matches the 26 integration tests authored (4 + 4 + 4 + 5 + 3 + 3 + 3), no deletions or skips
+- [ ] Executed count matches the 36 integration tests authored (4 + 4 + 4 + 5 + 4 + 6 + 4 + 5), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -377,11 +445,11 @@ T9 -> T10 -> T11
 
 ---
 
-### T11: Full-suite run and count reconciliation
+### T12: Full-suite run and count reconciliation
 
 **What**: Run the full suite plus lint once; reconcile executed vs authored counts.
 **Where**: project test suite
-**Depends on**: T10
+**Depends on**: T11
 **Reuses**: Gate Check Commands (`test-all`)
 
 **Tools**:
@@ -391,7 +459,7 @@ T9 -> T10 -> T11
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 31 (total authored across dev tasks: 5 unit + 26 integration); every skip justified
+- [ ] Executed count = 41 (total authored across dev tasks: 5 unit + 36 integration); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
@@ -401,12 +469,13 @@ T9 -> T10 -> T11
 ## Phase Execution Map
 
 ```
-Phase 1 → Phase 2 → Phase 3 → Phase 4 (Test Execution)
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 (Test Execution)
 
 Phase 1:  T1 -> T2
 Phase 2:  T3 -> T4
-Phase 3:  T5 -> T6 -> T7 -> T8
-Phase 4:  T9 -> T10 -> T11
+Phase 3:  T5 -> T6
+Phase 4:  T7 -> T8 -> T9
+Phase 5:  T10 -> T11 -> T12
 ```
 
 Execution is strictly sequential - there is no intra-phase parallelism. A single agent works one task at a time, in order.
@@ -423,11 +492,12 @@ Execution is strictly sequential - there is no intra-phase parallelism. A single
 | T4 | T2, T3 | T3 → T4 (T2 cross-phase) | ✅ Match |
 | T5 | T1 | (cross-phase, not drawn) | ✅ Match |
 | T6 | T2, T5 | T5 → T6 (T2 cross-phase) | ✅ Match |
-| T7 | T2, T6 | T6 → T7 (T2 cross-phase) | ✅ Match |
-| T8 | T7 | T7 → T8 | ✅ Match |
-| T9 | T8 | (cross-phase, not drawn) | ✅ Match |
-| T10 | T9 | T9 → T10 | ✅ Match |
+| T7 | T2 | (cross-phase, not drawn) | ✅ Match |
+| T8 | T2, T6, T7 | T7 → T8 (T2, T6 cross-phase) | ✅ Match |
+| T9 | T8 | T8 → T9 | ✅ Match |
+| T10 | T9 | (cross-phase, not drawn) | ✅ Match |
 | T11 | T10 | T10 → T11 | ✅ Match |
+| T12 | T11 | T11 → T12 | ✅ Match |
 
 ---
 
@@ -436,13 +506,14 @@ Execution is strictly sequential - there is no intra-phase parallelism. A single
 | Task | Code Layer Created/Modified | Matrix Requires | Task Says | Status |
 | --- | --- | --- | --- | --- |
 | T1: `Repository` connection + path helpers | repository | integration | integration | ✅ OK |
-| T2: schema + `_migrate` | repository | integration | integration | ✅ OK |
+| T2: six-table schema + `_migrate` | repository | integration | integration | ✅ OK |
 | T3: `cache_key_for` | cache-key helper | unit | unit | ✅ OK |
 | T4: cache get/put | repository | integration | integration | ✅ OK |
-| T5: `save_document` + `DocumentTooLargeError` | document storage | integration | integration | ✅ OK |
-| T6: `save_document_reference`/`get_document` | repository | integration | integration | ✅ OK |
-| T7: `create_session` | repository | integration | integration | ✅ OK |
-| T8: `list_sessions`/`get_session` | repository | integration | integration | ✅ OK |
-| T9 | (no code layer) | run-only | run-only | ✅ OK |
+| T5: `save_document_file` + `DocumentTooLargeError` | document storage | integration | integration | ✅ OK |
+| T6: `save_document`/`get_document` | repository | integration | integration | ✅ OK |
+| T7: `save_questions`/`save_question_results` | repository | integration | integration | ✅ OK |
+| T8: `create_session` | repository | integration | integration | ✅ OK |
+| T9: `list_sessions`/`get_session` | repository | integration | integration | ✅ OK |
 | T10 | (no code layer) | run-only | run-only | ✅ OK |
 | T11 | (no code layer) | run-only | run-only | ✅ OK |
+| T12 | (no code layer) | run-only | run-only | ✅ OK |

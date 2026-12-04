@@ -24,6 +24,14 @@
 - **Trade-off**: Requires a vision-capable question grader and a PDF-to-image rasterizer; a text-only grader cannot consume the answer key.
 - **Scope**: `src/vision/`, `src/pipeline/evaluator.py`, `src/api/`, `src/ui/`, `src/db/`.
 - **Date**: 2026-12-03
+- **Status**: superseded by AD-004
+
+### AD-004
+- **Decision**: The answer key is transcribed (OCR'd) and user-editable like the response; the grader receives the edited text PLUS the original image. Questions are detected from the statement by enumeration and graded per-question.
+- **Reason**: User requirements — reviewable/editable answer key, multi-photo upload, multi-question documents, and per-question grading.
+- **Trade-off**: Adds OCR cost for the answer key and question-detection complexity; retains the original image so tables and embedded figures are preserved for the multimodal grader.
+- **Scope**: `05-transcription`, `06-evaluation`, `07-persistence`, `08-export`, `09-api`, `10-ui`.
+- **Date**: 2026-12-03
 - **Status**: active
 
 ## Handoff

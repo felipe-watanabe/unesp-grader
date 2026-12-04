@@ -37,7 +37,7 @@ A grading result is only useful if it can be shared or archived. The app must ge
 
 **Acceptance Criteria**:
 
-1. WHEN a report is requested THEN the system SHALL generate a Markdown report in pt-BR containing the transcription, the evaluation score, step-by-step rationale, partial credit, and feedback.
+1. WHEN a report is requested THEN the system SHALL generate a Markdown report in pt-BR with a section per graded question, each containing the question statement, the response, the score, step-by-step rationale, partial credit, and feedback.
 2. WHEN a PDF report is requested THEN the system SHALL generate the PDF via fpdf2 with the same content as the Markdown report.
 3. The system SHALL include the LGPD data-retention/anonymization note in report headers.
 
