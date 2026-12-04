@@ -11,7 +11,7 @@ import re
 
 from pydantic import BaseModel
 
-from src.pipeline.transcriber import Transcription
+from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 # Order matters: an alphanumeric label (``1a``) also starts with digits, so it
 # must be checked before the numeric pattern. Alphabetic labels are lowercase and
@@ -22,6 +22,9 @@ _ENUMERATION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^[a-z][.)]"),  # alphabetic: a), b), a., b.
     re.compile(r"^[IVXLCDM]+[.]"),  # roman: I., II.
 )
+
+# A top-level question header such as ``Questão 1`` / ``QUESTÃO 02`` / ``Questao 3``.
+_QUESTION_HEADER_RE = re.compile(r"^quest[a-zãõ]+\s*[.:\-–—]?\s*(\d+)\b", re.IGNORECASE)
 
 
 class Question(BaseModel):
@@ -47,39 +50,149 @@ def parse_enumeration(texto: str) -> str | None:
     return None
 
 
+def parse_question_header(texto: str) -> str | None:
+    """Return the number of a top-level question header (``Questão 1``).
+
+    Recognizes ``Questão N``, ``Questao N``, and their uppercase variants, with
+    an optional ``.``/``:``/``-`` separator. Returns ``None`` when the line does
+    not begin with a question header.
+    """
+    candidate = texto.lstrip()
+    match = _QUESTION_HEADER_RE.match(candidate)
+    if match is not None:
+        return match.group(1)
+    return None
+
+
+def _match_enumeration(texto: str) -> tuple[str, str] | None:
+    """Classify a leading enumeration as ``(kind, label)``.
+
+    ``kind`` is ``"header"`` (a top-level question: ``Questão N`` or ``N.``/``N)``),
+    ``"alphanum"`` (``1a``), ``"alpha"`` (``a``), or ``"roman"`` (``I``). Returns
+    ``None`` for a line that does not begin with a recognized enumeration.
+    """
+    candidate = texto.lstrip()
+
+    header = parse_question_header(candidate)
+    if header is not None:
+        return ("header", header)
+
+    for kind, pattern in (
+        ("alphanum", _ENUMERATION_PATTERNS[0]),
+        ("header", _ENUMERATION_PATTERNS[1]),
+        ("alpha", _ENUMERATION_PATTERNS[2]),
+        ("roman", _ENUMERATION_PATTERNS[3]),
+    ):
+        match = pattern.match(candidate)
+        if match is not None:
+            return (kind, match.group(0).rstrip(".)"))
+
+    return None
+
+
+def _split_sections(
+    lines: list[TranscriptionLine],
+    *,
+    prepend_preamble: bool,
+) -> list[tuple[str, str]]:
+    """Split enumerated lines into ``(label, text)`` sections, resolving hierarchy.
+
+    A top-level header (``Questão N`` or ``N.``/``N)``) followed by bare alphabetic
+    items (``a``, ``b``, …) becomes their parent: the items are labeled ``Na``,
+    ``Nb``, … and the header line plus its preamble is dropped (shared context
+    already carried by the statement images). A header not followed by items is
+    its own section. Alphanumeric (``1a``) and roman (``I.``) labels are
+    self-contained.
+    """
+    sections: list[tuple[str, str]] = []
+    prefix: str | None = None
+    pending_header: str | None = None
+    header_lines: list[str] = []
+    current_label: str | None = None
+    current_lines: list[str] = []
+    pre_lines: list[str] = []
+
+    def flush_item() -> None:
+        nonlocal current_label, current_lines
+        if current_label is not None:
+            sections.append((current_label, "\n".join(current_lines)))
+            current_label = None
+            current_lines = []
+
+    def flush_header_as_leaf() -> None:
+        nonlocal pending_header, header_lines
+        if pending_header is not None:
+            sections.append((pending_header, "\n".join(header_lines)))
+            pending_header = None
+            header_lines = []
+
+    for line in lines:
+        text = line.texto
+        classified = _match_enumeration(text)
+        if classified is None:
+            if current_label is not None:
+                current_lines.append(text)
+            elif pending_header is not None:
+                header_lines.append(text)
+            else:
+                pre_lines.append(text)
+            continue
+
+        kind, label = classified
+        if kind == "header":
+            flush_item()
+            flush_header_as_leaf()
+            pending_header = label
+            header_lines = [text]
+            prefix = None
+            continue
+
+        # Leaf item: alphabetic, alphanumeric, or roman.
+        if pending_header is not None:
+            if kind == "alpha":
+                prefix = pending_header
+                pending_header = None
+                header_lines = []
+            else:
+                flush_header_as_leaf()
+                prefix = None
+        flush_item()
+        if kind == "alpha" and prefix is not None:
+            current_label = f"{prefix}{label}"
+        else:
+            current_label = label
+        current_lines = [text]
+
+    flush_item()
+    flush_header_as_leaf()
+
+    if prepend_preamble and pre_lines and sections:
+        first_label, first_text = sections[0]
+        sections[0] = (first_label, "\n".join([*pre_lines, first_text]))
+
+    return sections
+
+
 def detect_questions(transcription: Transcription) -> list[Question]:
     """Split a transcribed statement into questions by their enumeration.
 
     A line beginning with a recognized enumeration starts a new question; every
-    following non-enumeration line is appended to that question's ``texto``. Lines
-    before the first enumeration are prepended to the first question. A statement
-    with no recognized enumeration yields one unlabeled question (``label == ""``)
-    containing the whole joined text, and an empty transcription yields ``[]``.
+    following non-enumeration line is appended to that question's ``texto``. A
+    top-level header (``Questão N`` or ``N.``) followed by alphabetic sub-items
+    (``a``, ``b``, …) makes each sub-item its own question, labeled ``Na``, ``Nb``,
+    …. Lines before the first enumeration are prepended to the first question. A
+    statement with no recognized enumeration yields one unlabeled question
+    (``label == ""``) containing the whole joined text, and an empty transcription
+    yields ``[]``.
     """
-    questions: list[Question] = []
-    current_label = ""
-    current_lines: list[str] = []
-    started = False
+    sections = _split_sections(transcription.linhas, prepend_preamble=True)
+    if sections:
+        return [Question(label=label, texto=text) for label, text in sections]
 
-    for line in transcription.linhas:
-        label = parse_enumeration(line.texto)
-        if label is not None:
-            if started:
-                questions.append(Question(label=current_label, texto="\n".join(current_lines)))
-                current_lines = [line.texto]
-            else:
-                started = True
-                current_lines.append(line.texto)
-            current_label = label
-        else:
-            current_lines.append(line.texto)
-
-    if started:
-        questions.append(Question(label=current_label, texto="\n".join(current_lines)))
-    elif current_lines:
-        questions.append(Question(label="", texto="\n".join(current_lines)))
-
-    return questions
+    text = "\n".join(line.texto for line in transcription.linhas)
+    if transcription.linhas:
+        return [Question(label="", texto=text)]
+    return []
 
 
 def match_sections(
@@ -91,24 +204,12 @@ def match_sections(
     A line beginning with one of the questions' labels starts a section; the
     following lines are grouped into it until the next matching label. The section
     text includes the label line plus its body. Questions with no matching section
-    are absent, and labels may appear in any order.
+    are absent, and labels may appear in any order. Alphabetic sub-items under a
+    top-level header are matched to their combined labels (``Na``).
     """
     labels = {question.label for question in questions if question.label}
-    sections: dict[str, str] = {}
-    current_label: str | None = None
-    current_lines: list[str] = []
-
-    for line in transcription.linhas:
-        label = parse_enumeration(line.texto)
-        if label is not None and label in labels:
-            if current_label is not None:
-                sections[current_label] = "\n".join(current_lines)
-            current_label = label
-            current_lines = [line.texto]
-        elif current_label is not None:
-            current_lines.append(line.texto)
-
-    if current_label is not None:
-        sections[current_label] = "\n".join(current_lines)
-
-    return sections
+    return {
+        label: text
+        for label, text in _split_sections(transcription.linhas, prepend_preamble=False)
+        if label in labels
+    }
