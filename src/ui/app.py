@@ -24,6 +24,8 @@ from src.ui.models import (
     DetectedQuestion,
     EvaluationRequest,
     EvaluationResponse,
+    Export,
+    HistoryRecord,
     Line,
     QuestionResult,
     Transcription,
@@ -46,6 +48,10 @@ STATE_STATEMENT_TEXT = "statement_text"
 STATE_CONFIRMED = "confirmed_questions"
 STATE_ANSWER_KEY = "answer_key_transcription"
 STATE_EVALUATION = "evaluation_response"
+STATE_EXPORT_CACHE = "export_cache"
+STATE_HISTORY_SELECTION = "history_selection"
+STATE_HISTORY_RECORD_ID = "history_record_id"
+STATE_HISTORY_RECORD = "history_record"
 
 UPLOAD_TYPES = ["pdf", "png", "jpg", "jpeg"]
 
@@ -70,6 +76,7 @@ def main() -> None:
     _render_answer_key_step(client)
     response_lines, answer_key_lines = _render_transcriptions()
     _render_evaluate_step(client, response_lines, answer_key_lines)
+    _render_history_record(client)
 
 
 def _call[T](action: Callable[[], T]) -> T | None:
@@ -100,6 +107,9 @@ def _render_sidebar(client: ApiClient) -> None:
             disabled=True,
             key="mode",
         )
+        st.divider()
+        st.subheader("Histórico")
+        _render_history_selector(client)
 
 
 def _render_health_badge(client: ApiClient) -> None:
@@ -356,6 +366,7 @@ def _render_evaluate_step(
     evaluation = st.session_state.get(STATE_EVALUATION)
     if isinstance(evaluation, EvaluationResponse):
         _render_results(evaluation)
+        _render_export(client, evaluation.record_id)
 
 
 def _build_evaluation_request(
@@ -412,6 +423,101 @@ def _render_results(evaluation: EvaluationResponse) -> None:
     )
     for question in evaluation.result.questions:
         _render_question_result(question)
+
+
+def _render_export(client: ApiClient, record_id: int) -> None:
+    st.subheader("Baixar relatório")
+    st.caption("O relatório inclui as questões corrigidas e a pontuação.")
+    cache = _export_cache()
+    pdf_column, markdown_column = st.columns(2)
+    for fmt, label, column in (
+        ("pdf", "Baixar PDF", pdf_column),
+        ("md", "Baixar Markdown", markdown_column),
+    ):
+        cache_key = (record_id, fmt)
+        export = cache.get(cache_key)
+        if export is None:
+            export = _fetch_export(client, record_id, fmt)
+            if export is not None:
+                cache[cache_key] = export
+        if export is not None:
+            column.download_button(
+                label,
+                data=export.content,
+                file_name=export.filename,
+                mime=export.media_type,
+                key=f"download_{fmt}_{record_id}",
+            )
+
+
+def _fetch_export(client: ApiClient, record_id: int, fmt: str) -> Export | None:
+    return _call(lambda: client.export_report(record_id, fmt))
+
+
+def _export_cache() -> dict[tuple[int, str], Export]:
+    cache = st.session_state.get(STATE_EXPORT_CACHE)
+    if not isinstance(cache, dict):
+        cache = {}
+        st.session_state[STATE_EXPORT_CACHE] = cache
+    return cache
+
+
+def _render_history_selector(client: ApiClient) -> None:
+    items = _call(client.list_history)
+    if items is None:
+        st.session_state[STATE_HISTORY_RECORD_ID] = None
+        return
+    if not items:
+        st.caption("Nenhuma correção registrada.")
+        st.session_state[STATE_HISTORY_RECORD_ID] = None
+        return
+    labels = [f"{item.created_at} · registro {item.id}" for item in items]
+    record_ids = dict(zip(labels, (item.id for item in items), strict=True))
+    selected = st.selectbox(
+        "Correções anteriores",
+        options=["—", *labels],
+        key=STATE_HISTORY_SELECTION,
+    )
+    st.session_state[STATE_HISTORY_RECORD_ID] = record_ids.get(selected)
+
+
+def _render_history_record(client: ApiClient) -> None:
+    record_id = st.session_state.get(STATE_HISTORY_RECORD_ID)
+    if not isinstance(record_id, int):
+        return
+    record = _history_record(client, record_id)
+    if record is None:
+        return
+
+    st.subheader("Correção anterior")
+    st.caption(f"Registro {record.id} · {record.created_at}")
+    _render_history_questions(record)
+    for question in record.results:
+        _render_question_result(question)
+
+
+def _history_record(client: ApiClient, record_id: int) -> HistoryRecord | None:
+    cached = st.session_state.get(STATE_HISTORY_RECORD)
+    if isinstance(cached, HistoryRecord) and cached.id == record_id:
+        return cached
+    record = _call(lambda: client.get_history(record_id))
+    if record is not None:
+        st.session_state[STATE_HISTORY_RECORD] = record
+    return record
+
+
+def _render_history_questions(record: HistoryRecord) -> None:
+    if not record.questions:
+        return
+    st.markdown("**Questões identificadas**")
+    for question in record.questions:
+        with st.expander(f"Questão {question.label}"):
+            st.text(question.text)
+            st.markdown("**Trecho da resposta do aluno**", unsafe_allow_html=False)
+            st.text(question.response_section)
+            if question.answer_key_section is not None:
+                st.markdown("**Trecho do espelho**", unsafe_allow_html=False)
+                st.text(question.answer_key_section)
 
 
 def _render_question_result(question: QuestionResult) -> None:

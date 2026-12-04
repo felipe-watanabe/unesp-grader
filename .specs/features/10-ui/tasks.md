@@ -378,11 +378,11 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] After a successful evaluation, a **Baixar relatório** section offers PDF and Markdown `st.download_button`s that call `client.export_report(record_id, "pdf"|"md")` (UI-08)
-- [ ] Sidebar renders a history selector populated from `client.list_history()`; selecting a record calls `client.get_history(id)` and displays its matched questions and per-question results (UI-11)
-- [ ] A backend/connection failure surfaces a pt-BR `st.error` (no traceback)
-- [ ] Every label, heading, and message is pt-BR
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] After a successful evaluation, a **Baixar relatório** section offers PDF and Markdown `st.download_button`s that call `client.export_report(record_id, "pdf"|"md")` (UI-08)
+- [x] Sidebar renders a history selector populated from `client.list_history()`; selecting a record calls `client.get_history(id)` and displays its matched questions and per-question results (UI-11)
+- [x] A backend/connection failure surfaces a pt-BR `st.error` (no traceback)
+- [x] Every label, heading, and message is pt-BR
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
