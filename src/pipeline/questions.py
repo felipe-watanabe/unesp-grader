@@ -68,10 +68,11 @@ def detect_questions(transcription: Transcription) -> list[Question]:
                 questions.append(
                     Question(label=current_label, texto="\n".join(current_lines))
                 )
+                current_lines = [line.texto]
             else:
                 started = True
+                current_lines.append(line.texto)
             current_label = label
-            current_lines.append(line.texto)
         else:
             current_lines.append(line.texto)
 

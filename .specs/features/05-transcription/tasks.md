@@ -387,9 +387,9 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 52 unit tests authored (4 + 6 + 4 + 10 + 6 + 5 + 4 + 8 + 5), no deletions or skips
-- [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
+- [x] `pytest -q -m "not integration"` exits 0
+- [x] Executed count matches the 52 unit tests authored (4 + 6 + 4 + 10 + 6 + 5 + 4 + 8 + 5), no deletions or skips
+- [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
 **Gate**: test-unit
