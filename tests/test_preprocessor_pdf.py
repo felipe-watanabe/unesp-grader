@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import base64
+import io
+
 import pytest
 import pymupdf as fitz
+from PIL import Image
 
-from src.vision.preprocessor import PdfRasterizationError, rasterize_pdf
+from src.vision.preprocessor import (
+    PdfRasterizationError,
+    pdf_to_data_urls,
+    rasterize_pdf,
+)
 
 
 def _pdf_bytes(sizes: list[tuple[float, float]]) -> bytes:
@@ -25,6 +33,19 @@ def _encrypted_pdf_bytes() -> bytes:
         owner_pw="owner-secret",
         user_pw="user-secret",
     )
+
+
+def _filled_pdf_bytes(colours: list[tuple[float, float, float]]) -> bytes:
+    document = fitz.open()
+    for colour in colours:
+        page = document.new_page(width=595, height=842)
+        page.draw_rect(page.rect, color=None, fill=colour)
+    return document.tobytes()
+
+
+def _reopen_data_url(url: str) -> Image.Image:
+    payload = base64.b64decode(url.split(",", 1)[1])
+    return Image.open(io.BytesIO(payload))
 
 
 def test_single_page_pdf_yields_one_image() -> None:
@@ -78,3 +99,63 @@ def test_page_exceeding_rasterization_cap_is_rejected_before_rasterizing(
         rasterize_pdf(_pdf_bytes([(5000, 5000)]))
 
     assert rasterized == []
+
+
+def test_two_page_pdf_preserves_page_order() -> None:
+    """VIS-07: page 1's red marker lands in the first result; page 2 is blue."""
+    results = pdf_to_data_urls(
+        _filled_pdf_bytes([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]), dpi=100
+    )
+
+    assert len(results) == 2
+    first = _reopen_data_url(results[0].original).convert("RGB")
+    second = _reopen_data_url(results[1].original).convert("RGB")
+    first_pixel = first.getpixel((200, 200))
+    second_pixel = second.getpixel((200, 200))
+    assert isinstance(first_pixel, tuple) and isinstance(second_pixel, tuple)
+    assert first_pixel[0] > 200 and first_pixel[2] < 60
+    assert second_pixel[2] > 200 and second_pixel[0] < 60
+
+
+def test_original_data_urls_have_image_prefix() -> None:
+    """VIS-07: every page's original is a Base64 image data URL."""
+    results = pdf_to_data_urls(_filled_pdf_bytes([(1.0, 1.0, 1.0)]), dpi=100)
+
+    assert all(
+        result.original.startswith("data:image/") and ";base64," in result.original
+        for result in results
+    )
+
+
+def test_enhanced_data_urls_have_image_prefix() -> None:
+    """VIS-07: every page's enhanced derivative is a Base64 image data URL."""
+    results = pdf_to_data_urls(_filled_pdf_bytes([(1.0, 1.0, 1.0)]), dpi=100)
+
+    assert all(
+        result.enhanced.startswith("data:image/") and ";base64," in result.enhanced
+        for result in results
+    )
+
+
+def test_decoded_originals_are_normalized_colour_images() -> None:
+    """VIS-06: each original is capped at the 2048 px longest edge in colour."""
+    results = pdf_to_data_urls(_filled_pdf_bytes([(0.5, 0.5, 0.5)]), dpi=200)
+
+    original = _reopen_data_url(results[0].original)
+    assert max(original.size) == 2048
+    assert original.mode == "RGB"
+
+
+def test_decoded_enhanced_images_are_grayscale() -> None:
+    """VIS-06: each enhanced derivative is the grayscale CLAHE image."""
+    results = pdf_to_data_urls(_filled_pdf_bytes([(0.5, 0.5, 0.5)]), dpi=100)
+
+    enhanced = _reopen_data_url(results[0].enhanced)
+    assert enhanced.mode == "L"
+    assert enhanced.size == _reopen_data_url(results[0].original).size
+
+
+def test_encrypted_pdf_propagates_rasterization_error() -> None:
+    """VIS-07 edge case: pdf_to_data_urls surfaces the encrypted-document error."""
+    with pytest.raises(PdfRasterizationError):
+        pdf_to_data_urls(_encrypted_pdf_bytes())

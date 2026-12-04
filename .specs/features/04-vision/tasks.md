@@ -241,13 +241,13 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `@dataclass(frozen=True)` `ProcessedImageDataUrls` defined with `original: str` and `enhanced: str`
-- [ ] `pdf_to_data_urls(data: bytes, *, dpi: int = 200) -> list[ProcessedImageDataUrls]` rasterizes via `rasterize_pdf`, runs `normalize_image` on each page, encodes `.original` and `.enhanced` via `image_to_data_url`, and returns the list in page order
-- [ ] Each `.original` and `.enhanced` is a `data:image/...;base64,` string; list length equals the page count
-- [ ] Propagates `PdfRasterizationError` from `rasterize_pdf` without swallowing
-- [ ] Unit tests written (in `tests/test_preprocessor_pdf.py`, multi-page PDFs generated in-test with `fitz`, no network): 6 test cases — two-page PDF → 2 `ProcessedImageDataUrls` in page order (page-1 marker appears in the first element's `.original`); each `.original` has the `data:image/...;base64,` prefix; each `.enhanced` has the `data:image/...;base64,` prefix; each decoded `.original` is normalized (longest edge ≤ 2048) and colour-preserved (`"RGB"`); each decoded `.enhanced` is grayscale `"L"` (CLAHE applied); encrypted PDF propagates `PdfRasterizationError` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `@dataclass(frozen=True)` `ProcessedImageDataUrls` defined with `original: str` and `enhanced: str`
+- [x] `pdf_to_data_urls(data: bytes, *, dpi: int = 200) -> list[ProcessedImageDataUrls]` rasterizes via `rasterize_pdf`, runs `normalize_image` on each page, encodes `.original` and `.enhanced` via `image_to_data_url`, and returns the list in page order
+- [x] Each `.original` and `.enhanced` is a `data:image/...;base64,` string; list length equals the page count
+- [x] Propagates `PdfRasterizationError` from `rasterize_pdf` without swallowing
+- [x] Unit tests written (in `tests/test_preprocessor_pdf.py`, multi-page PDFs generated in-test with `fitz`, no network): 6 test cases — two-page PDF → 2 `ProcessedImageDataUrls` in page order (page-1 marker appears in the first element's `.original`); each `.original` has the `data:image/...;base64,` prefix; each `.enhanced` has the `data:image/...;base64,` prefix; each decoded `.original` is normalized (longest edge ≤ 2048) and colour-preserved (`"RGB"`); each decoded `.enhanced` is grayscale `"L"` (CLAHE applied); encrypted PDF propagates `PdfRasterizationError` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

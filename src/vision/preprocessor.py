@@ -57,6 +57,14 @@ class ProcessedImage:
     enhanced: Image.Image
 
 
+@dataclass(frozen=True)
+class ProcessedImageDataUrls:
+    """Data-URL encodings of a normalized page image and its enhanced derivative."""
+
+    original: str
+    enhanced: str
+
+
 def normalize_image(
     image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT
 ) -> ProcessedImage:
@@ -125,3 +133,17 @@ def rasterize_pdf(
         ) from exc
     finally:
         document.close()
+
+
+def pdf_to_data_urls(
+    data: bytes, *, dpi: int = 200
+) -> list[ProcessedImageDataUrls]:
+    """Normalize every PDF page and encode its original and enhanced data URLs."""
+    pages = rasterize_pdf(data, dpi=dpi)
+    return [
+        ProcessedImageDataUrls(
+            original=image_to_data_url(processed.original),
+            enhanced=image_to_data_url(processed.enhanced),
+        )
+        for processed in (normalize_image(page) for page in pages)
+    ]
