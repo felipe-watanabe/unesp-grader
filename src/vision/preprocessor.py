@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import cv2
+import numpy as np
 from PIL import Image
 
 MAX_EDGE_DEFAULT = 2048
@@ -25,3 +27,16 @@ def resize_longest_edge(
     else:
         new_size = (max(1, round(width * max_edge / height)), max_edge)
     return image.resize(new_size, Image.Resampling.LANCZOS)
+
+
+def apply_clahe(
+    image: Image.Image,
+    *,
+    clip_limit: float = 2.0,
+    tile_grid_size: tuple[int, int] = (8, 8),
+) -> Image.Image:
+    """Return a CLAHE contrast-enhanced grayscale derivative of ``image``."""
+    grayscale = np.array(image.convert("L"), dtype=np.uint8)
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
+    enhanced = clahe.apply(grayscale)
+    return Image.fromarray(enhanced, mode="L")

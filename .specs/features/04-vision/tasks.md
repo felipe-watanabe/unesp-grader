@@ -133,12 +133,12 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `apply_clahe(image: Image.Image, *, clip_limit: float = 2.0, tile_grid_size: tuple[int, int] = (8, 8)) -> Image.Image` converts to `mode "L"`, runs `cv2.createCLAHE(clipLimit, tileGridSize).apply()` on the NumPy array, and returns a single-channel `Image.Image`
-- [ ] Output size equals input size; output mode is `"L"`
-- [ ] Deterministic: identical inputs yield byte-identical outputs
-- [ ] Unit tests written (in `tests/test_preprocessor.py`, NumPy/Pillow low-contrast fixtures): 4 test cases — contrast increases on a low-contrast grayscale input (histogram spread widens); output is `"L"` and same size; deterministic across two calls; accepts an RGB input (converts to L) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `apply_clahe(image: Image.Image, *, clip_limit: float = 2.0, tile_grid_size: tuple[int, int] = (8, 8)) -> Image.Image` converts to `mode "L"`, runs `cv2.createCLAHE(clipLimit, tileGridSize).apply()` on the NumPy array, and returns a single-channel `Image.Image`
+- [x] Output size equals input size; output mode is `"L"`
+- [x] Deterministic: identical inputs yield byte-identical outputs
+- [x] Unit tests written (in `tests/test_preprocessor.py`, NumPy/Pillow low-contrast fixtures): 4 test cases — contrast increases on a low-contrast grayscale input (histogram spread widens); output is `"L"` and same size; deterministic across two calls; accepts an RGB input (converts to L) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
