@@ -37,11 +37,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform complete (verified PASS); 02-core next
-- **Completed**: 01-platform T1–T9 committed + Verifier PASS (15/15 tests, 9/9 mutants); spec/design/tasks for all 10 validated
+- **Phase / Task**: Execute in progress — 01-platform + 02-core complete (verified PASS); 03-gateway next
+- **Completed**: 01-platform + 02-core committed + Verifier PASS; spec/design/tasks for all 10 validated
 - **In-progress** (file:line): none
-- **Test execution**: 01-platform green (15/15 unit tests)
-- **Next step**: Begin 02-core Execute (Phase 1: core config & secrets)
+- **Test execution**: green — 34 unit tests (15 platform + 19 core)
+- **Next step**: Begin 03-gateway Execute (Phase 1: provider resolution & client construction)
 - **Blockers**: none
 - **Uncommitted files**: none (committing validation.md + lessons now)
 - **Branch**: main

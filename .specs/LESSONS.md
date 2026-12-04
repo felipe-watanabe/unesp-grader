@@ -26,6 +26,18 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: .specs/features/01-platform/spec.md:76 (src/cli.py)
 - last seen: 2026-12-04T00:22:10Z
 
+### L-003 - Cover permission checks with group-only and other-only modes, not a single mode that sets both bits.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `src/core/config.py` · harmful: 0
+- features: 02-core
+- evidence: src/core/config.py:55 (src/core/config.py)
+- last seen: 2026-12-04T00:33:26Z
+
+### L-004 - Assert the exact exception type a fallback path catches and that unrelated errors still propagate instead of being silently swallowed.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `src/core/secrets.py` · harmful: 0
+- features: 02-core
+- evidence: src/core/secrets.py:20 (src/core/secrets.py)
+- last seen: 2026-12-04T00:33:36Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

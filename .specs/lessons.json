@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 3,
+  "next_id": 5,
   "lessons": [
     {
       "id": "L-001",
@@ -40,6 +40,42 @@
       ],
       "created": "2026-12-04T00:22:10Z",
       "last_seen": "2026-12-04T00:22:10Z"
+    },
+    {
+      "id": "L-003",
+      "key": "surviving_mutant::cover permission checks with group only and other only modes not a single mode that sets both bits",
+      "text": "Cover permission checks with group-only and other-only modes, not a single mode that sets both bits.",
+      "signal": "surviving_mutant",
+      "scope": "src/core/config.py",
+      "status": "candidate",
+      "features": [
+        "02-core"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/core/config.py:55 (src/core/config.py)"
+      ],
+      "created": "2026-12-04T00:33:26Z",
+      "last_seen": "2026-12-04T00:33:26Z"
+    },
+    {
+      "id": "L-004",
+      "key": "surviving_mutant::assert the exact exception type a fallback path catches and that unrelated errors still propagate instead of being silently swallowed",
+      "text": "Assert the exact exception type a fallback path catches and that unrelated errors still propagate instead of being silently swallowed.",
+      "signal": "surviving_mutant",
+      "scope": "src/core/secrets.py",
+      "status": "candidate",
+      "features": [
+        "02-core"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/core/secrets.py:20 (src/core/secrets.py)"
+      ],
+      "created": "2026-12-04T00:33:36Z",
+      "last_seen": "2026-12-04T00:33:36Z"
     }
   ]
 }
