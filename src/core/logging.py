@@ -41,7 +41,7 @@ def resolve_log_level(raw: str) -> int:
 
 
 _CREDENTIAL_RE = re.compile(
-    r"(?i)\b(authorization|api[-_]?key|x-api-key|cf-aig-authorization)(\s*[:=]\s*)\S+"
+    r"(?i)\b(authorization|api[-_]?key|x-api-key|cf-aig-authorization)(\s*[:=]\s*)\S.*"
 )
 _BEARER_RE = re.compile(r"(?i)\b(bearer\s+)\S+")
 
