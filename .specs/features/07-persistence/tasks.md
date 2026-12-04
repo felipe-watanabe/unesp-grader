@@ -194,13 +194,13 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `SCHEMA_VERSION = 1` module constant defined
-- [ ] `_create_schema(conn)` executes `CREATE TABLE IF NOT EXISTS` for `transcription_cache`, `documents`, `document_files`, `sessions`, `questions`, and `question_results` (columns exactly as in the inline design decisions; `documents.kind` has a `CHECK` for `response|statement|answer_key`)
-- [ ] `_migrate(conn)` reads `PRAGMA user_version`; when `0` it runs `_create_schema` and sets `user_version = SCHEMA_VERSION`; when `0 < user_version < SCHEMA_VERSION` it applies incremental migrations; when `user_version > SCHEMA_VERSION` it raises a clear error (refuse to downgrade)
-- [ ] `connect()` calls `_migrate()` after opening the connection and setting pragmas
-- [ ] Integration tests written (in `tests/test_repository.py`): 4 test cases — fresh connect leaves `PRAGMA user_version == SCHEMA_VERSION`; fresh connect creates all six tables (query `sqlite_master`); re-opening the same DB is idempotent (no error, `user_version` unchanged); a DB pre-set to `user_version > SCHEMA_VERSION` raises the migration error — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `SCHEMA_VERSION = 1` module constant defined
+- [x] `_create_schema(conn)` executes `CREATE TABLE IF NOT EXISTS` for `transcription_cache`, `documents`, `document_files`, `sessions`, `questions`, and `question_results` (columns exactly as in the inline design decisions; `documents.kind` has a `CHECK` for `response|statement|answer_key`)
+- [x] `_migrate(conn)` reads `PRAGMA user_version`; when `0` it runs `_create_schema` and sets `user_version = SCHEMA_VERSION`; when `0 < user_version < SCHEMA_VERSION` it applies incremental migrations; when `user_version > SCHEMA_VERSION` it raises a clear error (refuse to downgrade)
+- [x] `connect()` calls `_migrate()` after opening the connection and setting pragmas
+- [x] Integration tests written (in `tests/test_repository.py`): 4 test cases — fresh connect leaves `PRAGMA user_version == SCHEMA_VERSION`; fresh connect creates all six tables (query `sqlite_master`); re-opening the same DB is idempotent (no error, `user_version` unchanged); a DB pre-set to `user_version > SCHEMA_VERSION` raises the migration error — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build
