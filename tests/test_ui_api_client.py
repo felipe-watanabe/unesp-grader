@@ -167,3 +167,195 @@ def test_filter_empty_lines_returns_empty_for_all_empty_input() -> None:
     lines = [Line(numero=1, texto=""), Line(numero=2, texto="   ")]
 
     assert filter_empty_lines(lines) == []
+
+
+def _transcription_body(
+    *,
+    document_id: int = 1,
+    document_type: str = "response",
+    questions: list[dict] | None = None,
+) -> dict:
+    payload: dict = {
+        "document_id": document_id,
+        "document_type": document_type,
+        "transcription": {
+            "linhas": [{"numero": 1, "texto": "linha transcrita"}],
+            "total_linhas_validas": 1,
+            "observacoes_visuais": [],
+        },
+    }
+    if questions is not None:
+        payload["questions"] = questions
+    return payload
+
+
+def test_transcribe_response_builds_multipart_request() -> None:
+    """UI-03: a response upload sends ``document_type`` plus one ``files`` part."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=_transcription_body(document_type="response"))
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.transcribe(
+        document_type="response",
+        files=[("resposta.pdf", b"%PDF-conteudo", "application/pdf")],
+    )
+
+    assert len(seen) == 1
+    request = seen[0]
+    assert request.method == "POST"
+    assert request.url.path == "/api/v1/transcribe"
+    body = request.read()
+    assert b'name="document_type"' in body
+    assert b"\r\n\r\nresponse\r\n" in body
+    assert b'name="files"' in body
+    assert b'filename="resposta.pdf"' in body
+    assert b"%PDF-conteudo" in body
+    client.close()
+
+
+def test_transcribe_two_files_builds_two_ordered_files_parts() -> None:
+    """UI-03: multi-file upload sends two ``files`` parts in upload order."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=_transcription_body())
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.transcribe(
+        document_type="response",
+        files=[
+            ("primeira.png", b"conteudo-um", "image/png"),
+            ("segunda.png", b"conteudo-dois", "image/png"),
+        ],
+    )
+
+    body = seen[0].read()
+    assert body.count(b'name="files"') == 2
+    assert body.index(b"conteudo-um") < body.index(b"conteudo-dois")
+    client.close()
+
+
+def test_transcribe_statement_parses_detected_questions() -> None:
+    """UI-04: a statement transcription carries its detected questions."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=_transcription_body(
+                document_id=20,
+                document_type="statement",
+                questions=[
+                    {"label": "1", "texto": "Questão 1."},
+                    {"label": "2", "texto": "Questão 2."},
+                ],
+            ),
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    response = client.transcribe(
+        document_type="statement",
+        files=[("enunciado.pdf", b"%PDF", "application/pdf")],
+    )
+
+    assert response.document_type == "statement"
+    assert response.questions is not None
+    assert [question.label for question in response.questions] == ["1", "2"]
+    assert [question.texto for question in response.questions] == ["Questão 1.", "Questão 2."]
+    client.close()
+
+
+def test_transcribe_answer_key_parses_editable_transcription() -> None:
+    """UI-05: the answer key is transcribed like the response, line by line."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=_transcription_body(document_type="answer_key"))
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    response = client.transcribe(
+        document_type="answer_key",
+        files=[("espelho.png", b"png-bytes", "image/png")],
+    )
+
+    assert response.document_type == "answer_key"
+    assert response.transcription.linhas[0].texto == "linha transcrita"
+    client.close()
+
+
+def test_transcribe_parses_full_transcription_response() -> None:
+    """UI-03: the full transcription is parsed, including totals and visual notes."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "document_id": 33,
+                "document_type": "response",
+                "transcription": {
+                    "linhas": [
+                        {"numero": 1, "texto": "primeira"},
+                        {"numero": 2, "texto": "segunda"},
+                    ],
+                    "total_linhas_validas": 2,
+                    "observacoes_visuais": ["rasura na linha 2"],
+                },
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    response = client.transcribe(
+        document_type="response",
+        files=[("pagina.png", b"png-bytes", "image/png")],
+    )
+
+    assert response.document_id == 33
+    assert [line.numero for line in response.transcription.linhas] == [1, 2]
+    assert [line.texto for line in response.transcription.linhas] == ["primeira", "segunda"]
+    assert response.transcription.total_linhas_validas == 2
+    assert response.transcription.observacoes_visuais == ["rasura na linha 2"]
+    assert response.questions is None
+    client.close()
+
+
+def test_transcribe_4xx_raises_api_error_with_detail() -> None:
+    """UI-03: a rejected upload surfaces the backend pt-BR ``detail``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "Documento inválido ou ilegível."})
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ApiError) as excinfo:
+        client.transcribe(
+            document_type="response",
+            files=[("ruim.png", b"nao-e-imagem", "image/png")],
+        )
+
+    assert excinfo.value.message == "Documento inválido ou ilegível."
+    client.close()

@@ -206,13 +206,13 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `transcribe(*, document_type: str, files: list[FilePayload]) -> TranscriptionResponse` issues `POST /transcribe` with `data={"document_type": document_type}` and `files=[("files", (name, content, mime)) for (name, content, mime) in files]`
-- [ ] `document_type` is one of `"response" | "statement" | "answer_key"`; the same method transcribes all three (the answer key is editable like the response — UI-05)
-- [ ] The response parses into a `TranscriptionResponse`; `questions` is parsed when the server returns it (statement — UI-04's detection source)
-- [ ] Raises `ApiError` (pt-BR) on non-2xx
-- [ ] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `document_type="response"` builds `POST /transcribe` with the `document_type` form field and one `files` part; two files → two ordered `files` parts; `document_type="statement"` parses a populated `questions` list; `document_type="answer_key"` parses an editable `TranscriptionResponse`; `transcribe` parses a full `TranscriptionResponse`; a 4xx response raises `ApiError` with the backend `detail` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `transcribe(*, document_type: str, files: list[FilePayload]) -> TranscriptionResponse` issues `POST /transcribe` with `data={"document_type": document_type}` and `files=[("files", (name, content, mime)) for (name, content, mime) in files]`
+- [x] `document_type` is one of `"response" | "statement" | "answer_key"`; the same method transcribes all three (the answer key is editable like the response — UI-05)
+- [x] The response parses into a `TranscriptionResponse`; `questions` is parsed when the server returns it (statement — UI-04's detection source)
+- [x] Raises `ApiError` (pt-BR) on non-2xx
+- [x] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `document_type="response"` builds `POST /transcribe` with the `document_type` form field and one `files` part; two files → two ordered `files` parts; `document_type="statement"` parses a populated `questions` list; `document_type="answer_key"` parses an editable `TranscriptionResponse`; `transcribe` parses a full `TranscriptionResponse`; a 4xx response raises `ApiError` with the backend `detail` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
