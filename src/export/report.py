@@ -131,3 +131,84 @@ def build_report_content(
         total_score=result.total_score,
         total_max_score=result.total_max_score,
     )
+
+
+_MARKDOWN_SPECIAL_CHARS = frozenset("\\`*_{}[]()#+-.!|>~")
+
+
+def _format_score(value: float) -> str:
+    """Format a score with one decimal and a pt-BR decimal comma."""
+    return f"{value:.1f}".replace(".", ",")
+
+
+def _escape_markdown(text: str) -> str:
+    """Escape Markdown control syntax so arbitrary text renders literally."""
+    return "".join(
+        f"\\{char}" if char in _MARKDOWN_SPECIAL_CHARS else char for char in text
+    )
+
+
+def render_markdown(content: ReportContent) -> str:
+    """Render the report content to a pt-BR Markdown document."""
+    lines: list[str] = [
+        f"# {content.title}",
+        "",
+        f"> {content.lgpd_note}",
+        "",
+        f"**{HEADING_TOTALS}:** {_format_score(content.total_score)} / "
+        f"{_format_score(content.total_max_score)}",
+        "",
+    ]
+
+    for section in content.sections:
+        lines.extend(
+            [
+                f"## Questão {section.label}",
+                "",
+                f"**{HEADING_STATEMENT}:**",
+                "",
+                _escape_markdown(section.statement),
+                "",
+                f"**{HEADING_RESPONSE}:**",
+                "",
+                _escape_markdown(section.response),
+                "",
+                f"**{HEADING_SCORE}:** {_format_score(section.score)} / "
+                f"{_format_score(section.max_score)}",
+                "",
+                f"**{HEADING_KEY_SOURCE}:** {KEY_SOURCE_LABELS[section.key_source]}",
+                "",
+                f"**{HEADING_STEPS}:**",
+                "",
+            ]
+        )
+        for step in section.steps:
+            lines.extend(
+                [
+                    f"{step.step}. **{step.title}** — "
+                    f"{_format_score(step.awarded_points)} / "
+                    f"{_format_score(step.maximum_points)}",
+                    "",
+                    _escape_markdown(step.rationale),
+                    "",
+                ]
+            )
+        if section.key_source is KeySource.AI_DERIVED:
+            lines.extend(
+                [
+                    f"**{HEADING_DERIVED_ANSWER}:**",
+                    "",
+                    _escape_markdown(section.derived_answer or ""),
+                    "",
+                ]
+            )
+        lines.extend(
+            [
+                f"**{HEADING_FEEDBACK}:**",
+                "",
+                _escape_markdown(section.feedback),
+                "",
+            ]
+        )
+
+    return "\n".join(lines).rstrip() + "\n"

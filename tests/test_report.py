@@ -6,6 +6,8 @@ import pytest
 
 from src.export import report
 from src.export.report import (
+    HEADING_DERIVED_ANSWER,
+    HEADING_SCORE,
     KEY_SOURCE_LABELS,
     LGPD_NOTE,
     REPORT_TITLE,
@@ -15,6 +17,7 @@ from src.export.report import (
     ReportContent,
     ReportExportError,
     build_report_content,
+    render_markdown,
 )
 from src.pipeline.evaluator import (
     EvaluationResult,
@@ -230,3 +233,161 @@ def test_build_empty_selection_yields_empty_sections_and_zero_totals() -> None:
     assert content.sections == []
     assert content.total_score == 0.0
     assert content.total_max_score == 0.0
+
+
+def _make_section(
+    label: str = "1",
+    *,
+    statement: str = "Enunciado da questão",
+    response: str = "Resposta do estudante",
+    score: float = 6.0,
+    max_score: float = 10.0,
+    key_source: KeySource = KeySource.UPLOADED,
+    derived_answer: str | None = None,
+    steps: list[StepFeedback] | None = None,
+    feedback: str = "Bom trabalho, continue assim",
+) -> QuestionSection:
+    return QuestionSection(
+        label=label,
+        statement=statement,
+        response=response,
+        score=score,
+        max_score=max_score,
+        key_source=key_source,
+        derived_answer=derived_answer,
+        steps=steps if steps is not None else [_make_step()],
+        feedback=feedback,
+    )
+
+
+def _make_content(
+    sections: list[QuestionSection] | None = None,
+    *,
+    total_score: float = 9.0,
+    total_max_score: float = 20.0,
+) -> ReportContent:
+    return ReportContent(
+        title=REPORT_TITLE,
+        lgpd_note=LGPD_NOTE,
+        sections=sections if sections is not None else [_make_section()],
+        total_score=total_score,
+        total_max_score=total_max_score,
+    )
+
+
+def test_render_markdown_returns_non_empty_string() -> None:
+    """EXPT-01: the Markdown renderer yields a non-empty string."""
+    markdown = render_markdown(_make_content())
+
+    assert isinstance(markdown, str)
+    assert markdown.strip()
+
+
+def test_render_markdown_header_has_title_and_lgpd_before_sections() -> None:
+    """EXPT-03: the title and LGPD note appear before any question section."""
+    markdown = render_markdown(_make_content())
+
+    assert REPORT_TITLE in markdown
+    assert LGPD_NOTE in markdown
+    assert markdown.index(REPORT_TITLE) < markdown.index(LGPD_NOTE)
+    assert markdown.index(LGPD_NOTE) < markdown.index("## Questão 1")
+
+
+def test_render_markdown_renders_one_section_per_question_by_label() -> None:
+    """EXPT-01: each question section is introduced by its label."""
+    content = _make_content([_make_section("1"), _make_section("2")])
+
+    markdown = render_markdown(content)
+
+    assert markdown.count("## Questão ") == 2
+    assert "## Questão 1" in markdown
+    assert "## Questão 2" in markdown
+
+
+def test_render_markdown_renders_statement_and_response() -> None:
+    """EXPT-01: the question statement and the student response are rendered."""
+    section = _make_section(
+        statement="Qual é a área do triângulo?",
+        response="A área é 12 cm²",
+    )
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert "Qual é a área do triângulo?" in markdown
+    assert "A área é 12 cm²" in markdown
+
+
+def test_render_markdown_renders_score_and_max_score() -> None:
+    """EXPT-01: the per-question score shows awarded over maximum points."""
+    section = _make_section(score=6.0, max_score=10.0)
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert f"**{HEADING_SCORE}:** 6,0 / 10,0" in markdown
+
+
+def test_render_markdown_renders_each_step_with_partial_credit() -> None:
+    """EXPT-01: every step shows its title, partial credit, and rationale."""
+    step = _make_step(
+        title="Cálculo da área",
+        awarded_points=2.0,
+        maximum_points=5.0,
+        rationale="Uso correto da fórmula",
+    )
+    section = _make_section(steps=[step])
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert "Cálculo da área" in markdown
+    assert "2,0 / 5,0" in markdown
+    assert "Uso correto da fórmula" in markdown
+
+
+def test_render_markdown_renders_feedback() -> None:
+    """EXPT-01: the section renders the feedback text."""
+    section = _make_section(feedback="Reveja as unidades de medida")
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert "Reveja as unidades de medida" in markdown
+
+
+def test_render_markdown_ai_derived_section_has_answer_and_flag() -> None:
+    """EXPT-01: an AI-derived key renders the derived answer and source flag."""
+    section = _make_section(
+        key_source=KeySource.AI_DERIVED,
+        derived_answer="A resposta correta é 42",
+    )
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert HEADING_DERIVED_ANSWER in markdown
+    assert "A resposta correta é 42" in markdown
+    assert KEY_SOURCE_LABELS[KeySource.AI_DERIVED] in markdown
+
+
+def test_render_markdown_renders_totals_line() -> None:
+    """EXPT-01: the header renders the total score over the total maximum."""
+    content = _make_content(total_score=9.0, total_max_score=20.0)
+
+    markdown = render_markdown(content)
+
+    assert "**Pontuação total:** 9,0 / 20,0" in markdown
+
+
+def test_render_markdown_escapes_markdown_syntax_in_user_text() -> None:
+    """EXPT-01: Markdown syntax inside student or model text renders literally."""
+    section = _make_section(
+        statement="# Título\n*ênfase* [link](url)",
+        response="**forte**",
+    )
+
+    markdown = render_markdown(_make_content([section]))
+
+    assert "\\# Título" in markdown
+    assert "\\*ênfase\\*" in markdown
+    assert "\\[link\\]\\(url\\)" in markdown
+    assert "\\*\\*forte\\*\\*" in markdown
+    assert "# Título" not in markdown
+    assert "*ênfase*" not in markdown
+    assert "[link](url)" not in markdown

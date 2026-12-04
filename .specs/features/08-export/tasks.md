@@ -177,19 +177,19 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `render_markdown(content: ReportContent) -> str` is defined and returns a non-empty Markdown string
-- [ ] Header renders the title followed by the `LGPD_NOTE` (EXPT-03), before any question section
-- [ ] One section is rendered per `QuestionSection`, each introduced by its `label`
-- [ ] Each section renders the `statement` and the `response` verbatim
-- [ ] Each section renders the score (`score` / `max_score`)
-- [ ] Each section renders every step's `title`, `awarded_points` / `maximum_points` (partial credit), and `rationale`
-- [ ] Each section renders the `feedback` verbatim
-- [ ] Student- and model-supplied text (`statement`, `response`, `feedback`, `derived_answer`, step `rationale`) is escaped so embedded Markdown/control syntax renders literally, never as formatting
-- [ ] When `key_source` is `AI_DERIVED`, the section renders the derived-answer block (`derived_answer`) and flags the key source in pt-BR
-- [ ] A totals line renders `total_score` / `total_max_score`
-- [ ] Unit tests written (in `tests/test_report.py`, using `ReportContent` fixtures in-test): 10 test cases — output is a non-empty `str`; header contains the title and `LGPD_NOTE` before any section; two questions produce two sections each introduced by its label; each section contains the statement and response verbatim; each section shows `score`/`max_score`; each step shows its title, awarded/maximum points, and rationale; `feedback` appears; an `AI_DERIVED` section includes the derived-answer block and key-source flag; the totals line renders `total_score`/`total_max_score`; content with Markdown syntax (`#`, `*`, `[x](url)`) is escaped and rendered literally — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 10 test cases declared (no silent deletions)
+- [x] `render_markdown(content: ReportContent) -> str` is defined and returns a non-empty Markdown string
+- [x] Header renders the title followed by the `LGPD_NOTE` (EXPT-03), before any question section
+- [x] One section is rendered per `QuestionSection`, each introduced by its `label`
+- [x] Each section renders the `statement` and the `response` verbatim
+- [x] Each section renders the score (`score` / `max_score`)
+- [x] Each section renders every step's `title`, `awarded_points` / `maximum_points` (partial credit), and `rationale`
+- [x] Each section renders the `feedback` verbatim
+- [x] Student- and model-supplied text (`statement`, `response`, `feedback`, `derived_answer`, step `rationale`) is escaped so embedded Markdown/control syntax renders literally, never as formatting
+- [x] When `key_source` is `AI_DERIVED`, the section renders the derived-answer block (`derived_answer`) and flags the key source in pt-BR
+- [x] A totals line renders `total_score` / `total_max_score`
+- [x] Unit tests written (in `tests/test_report.py`, using `ReportContent` fixtures in-test): 10 test cases — output is a non-empty `str`; header contains the title and `LGPD_NOTE` before any section; two questions produce two sections each introduced by its label; each section contains the statement and response verbatim; each section shows `score`/`max_score`; each step shows its title, awarded/maximum points, and rationale; `feedback` appears; an `AI_DERIVED` section includes the derived-answer block and key-source flag; the totals line renders `total_score`/`total_max_score`; content with Markdown syntax (`#`, `*`, `[x](url)`) is escaped and rendered literally — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
