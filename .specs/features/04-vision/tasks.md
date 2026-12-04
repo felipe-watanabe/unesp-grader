@@ -214,13 +214,13 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `PdfRasterizationError(Exception)` defined in `preprocessor.py` with a clear pt-BR message naming the `source` document
-- [ ] `rasterize_pdf(data: bytes, *, dpi: int = 200, source: str = "PDF") -> list[Image.Image]` opens the document with `fitz.open(stream=data, filetype="pdf")`, renders each page with `page.get_pixmap(dpi=dpi)`, and returns one `Image.Image` per page in page order
-- [ ] A document with `needs_pass == True` (encrypted) or any `fitz` open/render failure raises `PdfRasterizationError`
-- [ ] `MAX_RASTERIZE_DIMENSION` and `MAX_RASTERIZE_PIXELS` module constants defined; before `page.get_pixmap`, each page's dimensions (via `page.rect`) are checked and a page exceeding either cap raises `PdfRasterizationError` (no oversized rasterization)
-- [ ] Unit tests written (in `tests/test_preprocessor_pdf.py`, PDFs generated in-test with `fitz`, no network): 6 test cases — single-page PDF → list of length 1; two-page PDF → list of length 2 with distinct images; page pixel dimensions match the requested `dpi` (within tolerance); encrypted PDF (saved with `fitz` encryption) raises `PdfRasterizationError`; corrupt bytes raise `PdfRasterizationError`; a page exceeding `MAX_RASTERIZE_DIMENSION`/`MAX_RASTERIZE_PIXELS` raises `PdfRasterizationError` before rasterization — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `PdfRasterizationError(Exception)` defined in `preprocessor.py` with a clear pt-BR message naming the `source` document
+- [x] `rasterize_pdf(data: bytes, *, dpi: int = 200, source: str = "PDF") -> list[Image.Image]` opens the document with `fitz.open(stream=data, filetype="pdf")`, renders each page with `page.get_pixmap(dpi=dpi)`, and returns one `Image.Image` per page in page order
+- [x] A document with `needs_pass == True` (encrypted) or any `fitz` open/render failure raises `PdfRasterizationError`
+- [x] `MAX_RASTERIZE_DIMENSION` and `MAX_RASTERIZE_PIXELS` module constants defined; before `page.get_pixmap`, each page's dimensions (via `page.rect`) are checked and a page exceeding either cap raises `PdfRasterizationError` (no oversized rasterization)
+- [x] Unit tests written (in `tests/test_preprocessor_pdf.py`, PDFs generated in-test with `fitz`, no network): 6 test cases — single-page PDF → list of length 1; two-page PDF → list of length 2 with distinct images; page pixel dimensions match the requested `dpi` (within tolerance); encrypted PDF (saved with `fitz` encryption) raises `PdfRasterizationError`; corrupt bytes raise `PdfRasterizationError`; a page exceeding `MAX_RASTERIZE_DIMENSION`/`MAX_RASTERIZE_PIXELS` raises `PdfRasterizationError` before rasterization — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
