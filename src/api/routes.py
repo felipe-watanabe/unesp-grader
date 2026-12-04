@@ -2,15 +2,53 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+import base64
+import hashlib
+import io
+from pathlib import Path
+from typing import Annotated, Literal, cast
 
-from src.api.schemas import HealthResponse
-from src.core.config import get_settings
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
+from PIL import Image
+
+from src.api.schemas import (
+    DocumentReference,
+    EvaluationRequest,
+    EvaluationResponse,
+    FileReference,
+    HealthResponse,
+    HistoryItem,
+    HistoryQuestion,
+    HistoryRecord,
+    TranscriptionResponse,
+)
+from src.core.config import Settings, get_settings
 from src.core.secrets import keyring_backend_status
-from src.db.repository import Repository
+from src.db.cache_key import cache_key_for
+from src.db.repository import DocumentRecord, Repository, SessionRecord
+from src.db.storage import save_document_file
+from src.export.report import build_report_content, render_markdown, render_pdf
 from src.gateway.client import GatewayClient
+from src.pipeline.evaluator import (
+    EnunciadoInput,
+    EnunciadoSource,
+    EvaluationResult,
+    QuestionInput,
+    grade_questions,
+)
+from src.pipeline.questions import Question, detect_questions, match_sections
+from src.pipeline.transcriber import Transcription, resolve_ocr_model
+from src.pipeline.transcriber import transcribe as run_transcription
+from src.vision.preprocessor import (
+    PREPROCESSOR_VERSION,
+    image_to_data_url,
+    normalize_image,
+    pdf_to_data_urls,
+)
 
 router = APIRouter(prefix="/api/v1")
+
+DocumentType = Literal["response", "statement", "answer_key"]
 
 
 async def _get_repository(request: Request) -> Repository:
@@ -49,4 +87,93 @@ async def health(request: Request) -> HealthResponse:
         gateway_provider=get_settings().gateway_provider,
         keyring_backend=keyring_backend_status(),
         database=database,
+    )
+
+
+def _settings_for(request: Request) -> Settings:
+    """Return the app's configured settings, falling back to the process ones."""
+    settings: Settings | None = getattr(request.app.state, "settings", None)
+    return settings if settings is not None else get_settings()
+
+
+def _data_url_to_bytes(data_url: str) -> bytes:
+    """Decode the Base64 payload of a ``data:`` URL."""
+    _, _, payload = data_url.partition(",")
+    return base64.b64decode(payload)
+
+
+def _looks_like_pdf(data: bytes, content_type: str | None, filename: str) -> bool:
+    """Decide whether an upload is a PDF from its magic bytes, type, or extension."""
+    if data.startswith(b"%PDF-"):
+        return True
+    if content_type == "application/pdf":
+        return True
+    return filename.lower().endswith(".pdf")
+
+
+@router.post("/transcribe", response_model=TranscriptionResponse)
+async def transcribe(
+    request: Request,
+    files: Annotated[list[UploadFile], File()],
+    document_type: Annotated[str, Form()],
+) -> TranscriptionResponse:
+    """Transcribe one or more uploaded files into a stored logical document."""
+    if document_type not in {"response", "statement", "answer_key"}:
+        raise HTTPException(status_code=400, detail="Tipo de documento inválido.")
+
+    from src.api.main import validate_image_dimensions
+
+    repository = await _get_repository(request)
+    client = await _get_gateway_client(request)
+    settings = _settings_for(request)
+
+    enhanced_urls: list[str] = []
+    original_urls: list[str] = []
+    original_files: list[tuple[bytes, str]] = []
+    key_hasher = hashlib.sha256()
+
+    for upload in files:
+        data = await upload.read()
+        filename = upload.filename or "documento"
+        original_files.append((data, filename))
+        if _looks_like_pdf(data, upload.content_type, filename):
+            for page in pdf_to_data_urls(data):
+                enhanced_urls.append(page.enhanced)
+                original_urls.append(page.original)
+                key_hasher.update(_data_url_to_bytes(page.enhanced))
+        else:
+            validate_image_dimensions(data)
+            with Image.open(io.BytesIO(data)) as image:
+                processed = normalize_image(image)
+            enhanced_url = image_to_data_url(processed.enhanced)
+            enhanced_urls.append(enhanced_url)
+            original_urls.append(image_to_data_url(processed.original))
+            key_hasher.update(_data_url_to_bytes(enhanced_url))
+
+    cache_key = cache_key_for(
+        key_hasher.hexdigest(),
+        resolve_ocr_model(settings),
+        PREPROCESSOR_VERSION,
+    )
+    transcription = await repository.get_cached_transcription(cache_key)
+    if transcription is None:
+        transcription = await run_transcription(
+            enhanced_urls,
+            client=client,
+            settings=settings,
+        )
+        await repository.put_cached_transcription(cache_key, transcription)
+
+    stored_files = [
+        save_document_file(data, original_filename=filename)
+        for data, filename in original_files
+    ]
+    document_id = await repository.save_document(kind=document_type, files=stored_files)
+
+    questions = detect_questions(transcription) if document_type == "statement" else None
+    return TranscriptionResponse(
+        document_id=document_id,
+        document_type=cast(DocumentType, document_type),
+        transcription=transcription,
+        questions=questions,
     )

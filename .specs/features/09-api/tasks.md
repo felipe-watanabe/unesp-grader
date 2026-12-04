@@ -314,16 +314,16 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `@router.post("/transcribe", response_model=TranscriptionResponse)` binds multipart `files: list[UploadFile]` (one or more) and `document_type: Annotated[str, Form()]`
-- [ ] For each file in order: read bytes → branch PDF vs image (by content-type/extension) → validate (`validate_image_dimensions` for images, `rasterize_pdf`'s page-dimension cap for PDFs) → `pdf_to_data_urls` (PDF) or `normalize_image` + `image_to_data_url` (image), accumulating `enhanced` (Stage 1) and `original` (Stage 2) data URLs
-- [ ] A whole-document cache key is composed via `cache_key_for(sha256(concat(enhanced PNG bytes)), resolve_ocr_model(settings), PREPROCESSOR_VERSION)`; on a hit the cached `Transcription` is returned without invoking `transcribe()`; on a miss `transcribe(enhanced_data_urls, client=..., settings=...)` runs and the result is stored via `put_cached_transcription`
-- [ ] Original bytes are stored via `save_document_file` → `save_document(kind=document_type, files=...)`, yielding `document_id`
-- [ ] When `document_type == "statement"`, `questions = detect_questions(transcription)` populates the response; otherwise `questions` is `None`
-- [ ] Returns `TranscriptionResponse(document_id, document_type, transcription, questions)`; the answer key is transcribed exactly like the response (editable line-by-line `Transcription`)
-- [ ] Non-decodable uploads map to 400 (via the exception handlers); oversized dimensions map to 400
-- [ ] Integration tests written (in `tests/test_api_routes_transcribe.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))` with `get_data_dir` monkeypatched to `tmp_path`, `transcribe` via a fake `GatewayClient`): 8 test cases — an image upload → 200 `TranscriptionResponse`; a PDF upload → 200; two files → one merged transcription (lines from both, in order); `document_type=statement` → detected questions in the response; `document_type=answer_key` → 200 with an editable line-by-line transcription; a second identical upload hits the cache (the fake gateway's `complete` is called once across both requests); non-decodable bytes → 400; an over-cap image → 400 — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [x] `@router.post("/transcribe", response_model=TranscriptionResponse)` binds multipart `files: list[UploadFile]` (one or more) and `document_type: Annotated[str, Form()]`
+- [x] For each file in order: read bytes → branch PDF vs image (by content-type/extension) → validate (`validate_image_dimensions` for images, `rasterize_pdf`'s page-dimension cap for PDFs) → `pdf_to_data_urls` (PDF) or `normalize_image` + `image_to_data_url` (image), accumulating `enhanced` (Stage 1) and `original` (Stage 2) data URLs
+- [x] A whole-document cache key is composed via `cache_key_for(sha256(concat(enhanced PNG bytes)), resolve_ocr_model(settings), PREPROCESSOR_VERSION)`; on a hit the cached `Transcription` is returned without invoking `transcribe()`; on a miss `transcribe(enhanced_data_urls, client=..., settings=...)` runs and the result is stored via `put_cached_transcription`
+- [x] Original bytes are stored via `save_document_file` → `save_document(kind=document_type, files=...)`, yielding `document_id`
+- [x] When `document_type == "statement"`, `questions = detect_questions(transcription)` populates the response; otherwise `questions` is `None`
+- [x] Returns `TranscriptionResponse(document_id, document_type, transcription, questions)`; the answer key is transcribed exactly like the response (editable line-by-line `Transcription`)
+- [x] Non-decodable uploads map to 400 (via the exception handlers); oversized dimensions map to 400
+- [x] Integration tests written (in `tests/test_api_routes_transcribe.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))` with `get_data_dir` monkeypatched to `tmp_path`, `transcribe` via a fake `GatewayClient`): 8 test cases — an image upload → 200 `TranscriptionResponse`; a PDF upload → 200; two files → one merged transcription (lines from both, in order); `document_type=statement` → detected questions in the response; `document_type=answer_key` → 200 with an editable line-by-line transcription; a second identical upload hits the cache (the fake gateway's `complete` is called once across both requests); non-decodable bytes → 400; an over-cap image → 400 — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 8 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
