@@ -137,13 +137,13 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `get_log_dir()` returns `Path(platformdirs.user_data_dir("unesp-grader")) / "logs"`
-- [ ] `get_log_path()` returns `get_log_dir() / "unesp-grader.log"`
-- [ ] `MAX_LOG_BYTES == 5 * 1024 * 1024` and `BACKUP_COUNT == 5`
-- [ ] `resolve_log_level("debug") == logging.DEBUG`, `"INFO" → INFO`, and invalid input → `INFO`
-- [ ] Unit tests written for every Done-when criterion
-- [ ] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
-- [ ] Test count: 5 test cases declared
+- [x] `get_log_dir()` returns `Path(platformdirs.user_data_dir("unesp-grader")) / "logs"`
+- [x] `get_log_path()` returns `get_log_dir() / "unesp-grader.log"`
+- [x] `MAX_LOG_BYTES == 5 * 1024 * 1024` and `BACKUP_COUNT == 5`
+- [x] `resolve_log_level("debug") == logging.DEBUG`, `"INFO" → INFO`, and invalid input → `INFO`
+- [x] Unit tests written for every Done-when criterion
+- [x] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
+- [x] Test count: 5 test cases declared
 
 **Tests**: unit
 **Gate**: compile
