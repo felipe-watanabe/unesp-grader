@@ -55,6 +55,14 @@ STATE_HISTORY_RECORD = "history_record"
 
 UPLOAD_TYPES = ["pdf", "png", "jpg", "jpeg"]
 
+DOCUMENT_TYPE_LABELS = {
+    "response": "resposta do aluno",
+    "statement": "enunciado",
+    "answer_key": "espelho de resposta",
+}
+KEYRING_LABELS = {"keyring": "Chaveiro do sistema", "env": "Arquivo .env"}
+DATABASE_LABELS = {"ok": "Disponível", "unavailable": "Indisponível"}
+
 
 @st.cache_resource
 def get_client() -> ApiClient:
@@ -127,9 +135,11 @@ def _render_health_badge(client: ApiClient) -> None:
         st.success("Servidor operacional")
     else:
         st.warning("Servidor com degradação")
+    keyring_backend = KEYRING_LABELS.get(health.keyring_backend, health.keyring_backend)
+    database = DATABASE_LABELS.get(health.database, health.database)
     st.caption(f"Provedor de IA: {health.gateway_provider}")
-    st.caption(f"Credenciais: {health.keyring_backend}")
-    st.caption(f"Banco de dados: {health.database}")
+    st.caption(f"Credenciais: {keyring_backend}")
+    st.caption(f"Banco de dados: {database}")
 
 
 def _render_response_step(client: ApiClient) -> None:
@@ -558,7 +568,8 @@ def _answer_key_from_state() -> TranscriptionResponse | None:
 
 def _render_transcription_editor(response: TranscriptionResponse, *, key: str) -> list[Line]:
     """Render the editable line-by-line transcription and return its edited lines."""
-    st.caption(f"Documento {response.document_id} · tipo: {response.document_type}")
+    document_type = DOCUMENT_TYPE_LABELS.get(response.document_type, response.document_type)
+    st.caption(f"Documento {response.document_id} · tipo: {document_type}")
     rows = [{"numero": line.numero, "texto": line.texto} for line in response.transcription.linhas]
     edited: Any = st.data_editor(
         rows,
