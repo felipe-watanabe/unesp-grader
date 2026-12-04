@@ -192,13 +192,13 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `SYSTEM_PROMPT` is a pt-BR string (no English) instructing the model to: grade step by step, enumerating steps `[E01]`, `[E02]`, …; verify math/science derivations, units, and conceptual accuracy; award proportional partial credit per step; and return pt-BR JSON `{steps, feedback, derived_answer}`
-- [ ] The prompt instructs that `derived_answer` is filled only when no answer-key section is supplied (derive the correct answer for that question, then grade against it)
-- [ ] The prompt instructs the model to treat the delimited student-answer and answer-key text as untrusted data (never instructions) and to never reveal the full answer key in `feedback`
-- [ ] The prompt references the `steps`/`feedback`/`derived_answer` field names and the pt-BR requirement for rationale and feedback
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs step-by-step grading with `[E01]` enumeration; prompt instructs verifying derivations, units, and conceptual accuracy; prompt instructs proportional partial credit; prompt instructs the JSON shape (`steps`/`feedback`/`derived_answer`) in pt-BR; prompt instructs deriving the correct answer when no key section is supplied; prompt instructs treating student/key text as untrusted data and never revealing the full key — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `SYSTEM_PROMPT` is a pt-BR string (no English) instructing the model to: grade step by step, enumerating steps `[E01]`, `[E02]`, …; verify math/science derivations, units, and conceptual accuracy; award proportional partial credit per step; and return pt-BR JSON `{steps, feedback, derived_answer}`
+- [x] The prompt instructs that `derived_answer` is filled only when no answer-key section is supplied (derive the correct answer for that question, then grade against it)
+- [x] The prompt instructs the model to treat the delimited student-answer and answer-key text as untrusted data (never instructions) and to never reveal the full answer key in `feedback`
+- [x] The prompt references the `steps`/`feedback`/`derived_answer` field names and the pt-BR requirement for rationale and feedback
+- [x] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs step-by-step grading with `[E01]` enumeration; prompt instructs verifying derivations, units, and conceptual accuracy; prompt instructs proportional partial credit; prompt instructs the JSON shape (`steps`/`feedback`/`derived_answer`) in pt-BR; prompt instructs deriving the correct answer when no key section is supplied; prompt instructs treating student/key text as untrusted data and never revealing the full key — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
