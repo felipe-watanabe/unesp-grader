@@ -457,10 +457,14 @@ def test_render_pdf_returns_in_memory_pdf_bytes() -> None:
 
 
 def test_render_pdf_is_deterministic() -> None:
-    """EXPT-02: two renders of the same content are byte-identical."""
+    """EXPT-02: two renders are byte-identical and the creation date is pinned."""
     content = _make_content([_make_section("1"), _make_section("2")])
 
-    assert render_pdf(content) == render_pdf(content)
+    first = render_pdf(content)
+    assert first == render_pdf(content)
+    # The pinned creation date (2000-01-01 UTC) must be embedded, so a live
+    # timestamp would change the bytes and break cross-run determinism.
+    assert b"D:20000101000000Z" in first
 
 
 def test_render_pdf_header_has_title_lgpd_note_and_headings() -> None:
