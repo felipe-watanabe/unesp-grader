@@ -110,7 +110,7 @@ All in `src/pipeline/evaluator.py` (single module, mirroring `05-transcription`'
 
 - **Purpose**: The pt-BR pedagogical grading contract: step-by-step grading; verify derivations, units, and conceptual accuracy; award proportional partial credit; return pt-BR JSON; derive the answer only when no key section is supplied.
 - **Interfaces**:
-  - `SYSTEM_PROMPT: str` (module constant, pt-BR) instructing the model to: enumerate steps `[E01]`, `[E02]`, …; verify math/science derivations, units, and conceptual accuracy; award proportional partial credit per step; return JSON `{steps, feedback, derived_answer}` where `derived_answer` is filled only when asked to derive; write all rationale/feedback in pt-BR.
+  - `SYSTEM_PROMPT: str` (module constant, pt-BR) instructing the model to: enumerate steps `[E01]`, `[E02]`, …; verify math/science derivations, units, and conceptual accuracy; award proportional partial credit per step; return JSON `{steps, feedback, derived_answer}` where `derived_answer` is filled only when asked to derive; write all rationale/feedback in pt-BR; and treat the delimited student-answer and answer-key text as untrusted data (never instructions), never revealing the full answer key in `feedback`.
 - **Dependencies**: none.
 - **Reuses**: `StepFeedback`/`QuestionGradingResponse` field names (referenced by value, not re-typed).
 
@@ -128,7 +128,7 @@ All in `src/pipeline/evaluator.py` (single module, mirroring `05-transcription`'
 - **Purpose**: Assemble the per-question multimodal message list (system + user parts) from the question's statement/response/answer-key sections, the enunciado mode, and the document-level images.
 - **Interfaces**:
   - `build_messages(*, question: QuestionInput, key_source: KeySource, enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None) -> list[dict]`
-  - Emits a system message followed by a user message whose `content` is a list of text/image parts: a pt-BR instruction part (label + `max_score`); the statement per enunciado mode; the response section text + student colour originals; and the answer-key section text + key images (uploaded) or a derive instruction (AI-derived).
+  - Emits a system message followed by a user message whose `content` is a list of text/image parts: a pt-BR instruction part (label + `max_score`); the statement per enunciado mode; the response section text + student colour originals; and the answer-key section text + key images (uploaded) or a derive instruction (AI-derived). The `response_section` and `answer_key_section` text are wrapped in explicit delimiters (`<resposta>…</resposta>`, `<espelho>…</espelho>`) marking them as untrusted data.
 - **Dependencies**: `SYSTEM_PROMPT`, `EnunciadoInput`, `EnunciadoSource`, `QuestionInput`, `KeySource`.
 - **Reuses**: none.
 
@@ -252,6 +252,7 @@ class EvaluationResult(BaseModel):           # the whole run
 | Model could mis-flag the answer-key source | `key_source` is not a model field | Incorrect "uploaded vs AI-derived" flag | `resolve_key_source()` derives it deterministically from `answer_key_section` |
 | Answer-key image granularity | `answer_key_image_data_urls` is document-level (page images), while `answer_key_section` is per-question | The whole key (not just the matched section) is passed to every per-question call | Acceptable for MVP (figures/context preserved); surfaced as an open decision |
 | `max_score` is a caller-supplied input with no upstream field | `QuestionInput.max_score` | The model needs the question's point value to allocate proportional credit | Added as a required input; surfaced as an open decision |
+| Prompt injection via student answer text | `evaluator.py` (build_messages, SYSTEM_PROMPT) | A hostile answer could override the grading prompt or extract the answer key | Delimit student/key text as untrusted data; SYSTEM_PROMPT treats it as data, never instructions; score/key_source stay local |
 
 ---
 

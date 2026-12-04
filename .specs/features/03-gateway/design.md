@@ -73,7 +73,7 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
     - `OPENROUTER` → `settings.gateway_base_url or OPENROUTER_DEFAULT_BASE_URL` (`https://openrouter.ai/api/v1`).
     - `CLOUDFLARE` → `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; raises `GatewayConfigError` if either ID is empty.
     - `DEEPSEEK` → `https://api.deepseek.com` (ignores `gateway_base_url`).
-    - `GENERIC` → `settings.gateway_base_url` after validation; raises `GatewayConfigError` if empty or not an `http(s)://` URL.
+    - `GENERIC` → `settings.gateway_base_url` after validation; raises `GatewayConfigError` if empty, not a `https://` URL (plain `http://` is allowed only for loopback `127.0.0.1`/`localhost`), or malformed.
 - **Dependencies**: `urllib.parse`, `src/gateway/errors.py`, `src/core/config.py`.
 - **Reuses**: `Settings` fields.
 
@@ -172,6 +172,7 @@ Model slugs are caller-supplied and provider-dependent — OpenRouter uses `prov
 | `openai` SDK has its own `max_retries` (default 2) | SDK default | Double retry / non-deterministic backoff | `build_client` sets `max_retries=0`; `tenacity` owns retries |
 | `json_schema` support is per-model at runtime (OpenRouter) | provider-dependent | Assuming universal support breaks parsing on non-conformant models | Capability flag is explicit (`supports_structured_outputs`); default is the `json_object` fallback |
 | Structured-output schema name must be stable and ≤64 chars | schema construction | `json_schema.name` limits | Use `response_model.__name__`, which is short and stable |
+| No explicit HTTP timeout on the SDK client | `build_client` | A hung gateway call blocks until `09-api`'s outer `wait_for` (300s) fires | Set an explicit `AsyncOpenAI(timeout=...)` matching `REQUEST_TIMEOUT_SECONDS` so the client never outlives the request |
 
 ---
 

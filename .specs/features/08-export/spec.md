@@ -24,6 +24,7 @@ A grading result is only useful if it can be shared or archived. The app must ge
 | PDF engine | `fpdf2` in the backend | Pure Python, identical output on all OSes, downloadable by any HTTP client | y |
 | Report language | pt-BR | Mandated by the language/localization mandate | y |
 | LGPD note | A short data-retention/anonymization note in report headers | Handwritten exams are sensitive personal data under LGPD | y |
+| Third-party processing | Exam images and text are sent to the configured gateway provider for transcription/grading | Acknowledged; no additional telemetry; the LGPD header note is the user-facing disclosure | y |
 
 **Open questions:** none - all resolved or logged above.
 

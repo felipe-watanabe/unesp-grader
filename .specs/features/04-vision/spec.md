@@ -57,6 +57,7 @@ Exam answers and answer keys arrive as photos, scans, or PDFs, in arbitrary orie
 1. WHEN given a PDF document THEN the system SHALL rasterize each page into a separate image.
 2. WHEN a PDF is rasterized THEN the system SHALL apply the same orientation, resize, and contrast normalization to each page image.
 3. The system SHALL return the page images as Base64 data URLs in page order.
+4. WHEN a PDF page exceeds a maximum rasterization dimension or pixel count THEN the system SHALL reject the document with a clear error, without rasterizing the oversized page.
 
 **Independent Test**: Feed a multi-page PDF; confirm one image per page, normalized and in order.
 
@@ -65,6 +66,7 @@ Exam answers and answer keys arrive as photos, scans, or PDFs, in arbitrary orie
 - IF an image has no EXIF metadata THEN the system SHALL pass it through without rotation.
 - IF an image's longest edge is already 2048 px or smaller THEN the system SHALL NOT upscale it.
 - IF a PDF is encrypted or unreadable THEN the system SHALL raise a clear error naming the document.
+- IF a PDF page exceeds the rasterization dimension or pixel cap THEN the system SHALL reject the document with a clear error, without rasterizing the oversized page.
 
 ## Requirement Traceability
 
@@ -77,8 +79,9 @@ Exam answers and answer keys arrive as photos, scans, or PDFs, in arbitrary orie
 | VIS-05 | P1: Rasterize PDF input | - | Pending |
 | VIS-06 | P1: Rasterize PDF input | - | Pending |
 | VIS-07 | P1: Rasterize PDF input | - | Pending |
+| VIS-08 | P1: Rasterize PDF input | - | Pending |
 
-**Coverage:** 7 total, 0 mapped to tasks, 7 unmapped ⚠️
+**Coverage:** 8 total, 0 mapped to tasks, 8 unmapped ⚠️
 
 ## Success Criteria
 

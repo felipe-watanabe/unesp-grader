@@ -79,6 +79,8 @@ Grading sessions must survive restarts, and re-running Stage 2 on the same answe
 ## Edge Cases
 
 - IF the uploads directory does not exist THEN the system SHALL create it on first use.
+- IF the data directory is created on first use THEN the system SHALL create it with restrictive permissions (`0700` on POSIX) and store the DB and uploaded files with `0600`.
+- IF an uploaded filename contains path separators or control characters THEN the system SHALL store the file under a server-generated name and treat the original name as sanitized display metadata.
 - IF an uploaded document exceeds the dimension cap THEN the system SHALL reject it before storage.
 - IF a session has no confirmed questions THEN the system SHALL persist the documents and transcription without any results.
 

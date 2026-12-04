@@ -49,6 +49,7 @@ Transcription alone does not grade a student. Stage 2 must grade one or more con
 1. WHEN given a list of confirmed questions, each with its matched response section, matched answer-key section, and a `max_score`, THEN the system SHALL grade each question separately and SHALL return per-question results.
 2. WHEN grading a question THEN the system SHALL verify math/science derivations, units, and conceptual accuracy step by step.
 3. The system SHALL award proportional partial credit per question and SHALL return structured pt-BR JSON with, for each question, the score, step-by-step rationale, and feedback.
+4. WHEN the student answer text and the answer-key text are passed to the grader THEN the system SHALL delimit each as untrusted data and SHALL instruct the model to treat that content as data, never as instructions, so a student answer cannot override the grading prompt or extract the answer key.
 
 **Independent Test**: Feed two questions with partially correct answers; confirm two separate results, each with its own partial credit.
 
@@ -134,6 +135,7 @@ Transcription alone does not grade a student. Stage 2 must grade one or more con
 | EVAL-01 | P1: Per-question grading | - | Pending |
 | EVAL-02 | P1: Per-question grading | - | Pending |
 | EVAL-03 | P1: Per-question grading | - | Pending |
+| EVAL-18 | P1: Per-question grading | - | Pending |
 | EVAL-04 | P1: Answer key (edited text + image) | - | Pending |
 | EVAL-05 | P1: Answer key (edited text + image) | - | Pending |
 | EVAL-06 | P1: Answer key optional (AI-derived answer) | - | Pending |
@@ -149,7 +151,7 @@ Transcription alone does not grade a student. Stage 2 must grade one or more con
 | EVAL-16 | P2: UNESP essay grading (deferred) | - | Pending |
 | EVAL-17 | P2: Text-only grading toggle | - | Pending |
 
-**Coverage:** 17 total, 0 mapped to tasks, 17 unmapped ⚠️
+**Coverage:** 18 total, 0 mapped to tasks, 18 unmapped ⚠️
 
 ## Success Criteria
 

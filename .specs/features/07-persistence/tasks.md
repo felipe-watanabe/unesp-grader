@@ -21,6 +21,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 - **Modules & API**: three modules under a new `src/db` package — `repository.py` (SQLite: connection, schema/migration, OCR cache, document/file references, questions + per-question results, sessions), `storage.py` (filesystem: save one uploaded file under `uploads`, SHA-256, dimension cap), and `cache_key.py` (pure cache-key composition). `src/db/__init__.py` is an empty package marker. Downstream (`09-api`, `08-export`) imports via `from src.db.repository import open_repository, Repository`, `from src.db.storage import save_document_file, DocumentTooLargeError`, and `from src.db.cache_key import cache_key_for`.
 - **Storage paths (PERS-01)**: `get_data_dir()` returns `Path(platformdirs.user_data_dir("unesp-grader"))`; `get_db_path()` returns `get_data_dir() / "unesp_grader.db"`; `get_uploads_dir()` returns `get_data_dir() / "uploads"`. No database or document file is ever written to the CWD.
 - **Async + single-writer (PERS-01)**: one `aiosqlite.Connection` per `Repository`, opened against the resolved DB path with `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`. The connection is the single writer; every write method acquires a module-scoped `asyncio.Lock` so concurrent tasks never interleave a multi-statement write. Reads do not take the lock (SQLite permits concurrent readers).
+- **SQL safety (parameterized queries only)**: every SQL statement uses `?` placeholders via `aiosqlite.execute(sql, params)`; user-controlled text (`label`, `text`, `response_section`, `answer_key_section`, `feedback`, `original_filename`) is never string-concatenated into SQL.
 - **Schema versioning (PERS-08)**: SQLite's native `PRAGMA user_version` is the `schema_version` field. `SCHEMA_VERSION = 1` is a module constant; `_migrate()` reads `user_version`, applies the full schema when it is `0` (fresh), then sets it to `SCHEMA_VERSION`. A DB with `user_version > SCHEMA_VERSION` raises a clear error (refuse to downgrade). Non-destructive, incremental.
 - **Schema (six tables)**: a document is a *logical* entity (one row in `documents`) composed of one or more *files* (rows in `document_files`, ordered by `position`). The DB stores only references/checksums (never document bytes); bytes live under `uploads`.
 
@@ -57,7 +58,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 5. **`OCR_MODEL` component.** Chosen: the **resolved** model slug (post-fallback, from 05-transcription's `resolve_ocr_model`), supplied by the caller, so the cache matches what actually ran. Confirm resolved (not the raw `settings.ocr_model`).
 6. **`preprocessor_version` source.** 04-vision exposes `PREPROCESSOR_VERSION = "1"` in `src/vision/preprocessor.py`; the caller passes it into `cache_key_for()`. Confirm that constant is the source (07 does not define its own).
 7. **`SessionSummary.total_score` for result-less sessions.** Chosen: `float`, computed as `sum(score)` over `question_results`, `0.0` when the session has no results (edge case: "no confirmed questions"). A `None` sentinel would distinguish "no results" from "scored zero"; confirm `0.0` is acceptable for the MVP history list.
-8. **Dimension cap value + PDF applicability.** Chosen: `MAX_UPLOAD_DIMENSION = 8000` px, enforced on image uploads via Pillow dimensions; PDF page-dimension checking is deferred (rasterization lives in 04-vision, not 07). Confirm `8000` + image-only.
+8. **Dimension cap value + PDF applicability — RESOLVED.** `MAX_UPLOAD_DIMENSION = 8000` px, enforced on image uploads via Pillow dimensions (image-only). PDF page-dimension/pixel checking is handled by `04-vision`'s `rasterize_pdf` (`MAX_RASTERIZE_DIMENSION`/`MAX_RASTERIZE_PIXELS`), not by 07.
 9. **Question text field naming.** Chosen: the DB column and `QuestionRecord` use English `text`, mapped from 05-transcription's `Question.texto`. Confirm the English field name (consistent with the language mandate).
 10. **Evaluation totals.** Chosen: `total_score`/`total_max_score` are NOT stored as columns — they are recomputed from `question_results` (and `get_session` reconstructs the `list[QuestionResult]`, letting 08-export rebuild `EvaluationResult`). Confirm recompute-not-store.
 11. **Async test mechanism — RESOLVED.** `pytest-asyncio` with `asyncio_mode = "auto"` is already added by `01-platform` T1 (dev deps + `[tool.pytest.ini_options]`).
@@ -166,12 +167,12 @@ T10 -> T11 -> T12
 - [ ] `get_data_dir() -> Path` returns `Path(platformdirs.user_data_dir("unesp-grader"))`
 - [ ] `get_db_path() -> Path` returns `get_data_dir() / "unesp_grader.db"`; `get_uploads_dir() -> Path` returns `get_data_dir() / "uploads"`
 - [ ] `Repository` exposes `__init__(self, path: Path | None = None)` (defaulting to `get_db_path()`), `async connect()`, and `async close()`, plus an `asyncio.Lock` held by every write method
-- [ ] `connect()` creates the DB parent directory (`mkdir(parents=True, exist_ok=True)`), opens `aiosqlite.connect(path)`, and executes `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`
+- [ ] `connect()` creates the DB parent directory (`mkdir(parents=True, exist_ok=True)`), opens `aiosqlite.connect(path)`, and executes `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`; on POSIX it sets restrictive permissions (`0700` on the data dir, `0600` on the DB file) so exam data is not world-readable
 - [ ] `open_repository(path: Path | None = None)` async context manager yields a connected `Repository` and closes it on exit
 - [ ] `async check_database_ready() -> bool` defined: executes `SELECT 1` against the connection and returns `True` on success, `False` on any failure (the SQLite readiness probe consumed by 09-api's API-03)
-- [ ] Integration tests written (in `tests/test_repository.py`, real `aiosqlite` against a `tmp_path` file): 4 test cases — `get_db_path()` equals `get_data_dir() / "unesp_grader.db"`; `connect()` against `tmp_path/"sub"/"db.sqlite"` creates the `sub` directory and the DB file; after `connect()`, `PRAGMA journal_mode` reports `wal`; `check_database_ready()` returns `True` on a connected DB — compile, not executed
+- [ ] Integration tests written (in `tests/test_repository.py`, real `aiosqlite` against a `tmp_path` file): 5 test cases — `get_db_path()` equals `get_data_dir() / "unesp_grader.db"`; `connect()` against `tmp_path/"sub"/"db.sqlite"` creates the `sub` directory and the DB file; after `connect()`, `PRAGMA journal_mode` reports `wal`; `check_database_ready()` returns `True` on a connected DB; on POSIX the data dir is `0700` and the DB file is `0600` — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [ ] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
@@ -278,11 +279,11 @@ T10 -> T11 -> T12
 - [ ] `MAX_UPLOAD_DIMENSION` module constant defined (default `8000`, see Open decision 8)
 - [ ] `DocumentTooLargeError(Exception)` defined with a clear pt-BR message naming the document
 - [ ] `@dataclass(frozen=True) StoredFile` defined with `storage_path: str`, `sha256: str`, `original_filename: str`
-- [ ] `save_document_file(data: bytes, *, original_filename: str) -> StoredFile` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a file under it, and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
+- [ ] `save_document_file(data: bytes, *, original_filename: str) -> StoredFile` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a **server-generated** file name (`<sha256>.bin` — never the user-supplied `original_filename`, which is stored only as sanitized display metadata), and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
 - [ ] The DB is never touched here — only the filesystem and a checksum (file bytes stay out of the DB)
-- [ ] Integration tests written (in `tests/test_storage.py`, real filesystem under `tmp_path`, no DB): 5 test cases — the file is written under `uploads` and the directory is created on first use; the returned `sha256` equals `hashlib.sha256(data).hexdigest()`; the on-disk bytes round-trip to the original; an image exceeding `MAX_UPLOAD_DIMENSION` raises `DocumentTooLargeError` and writes nothing; an image within the cap is stored successfully — compile, not executed
+- [ ] Integration tests written (in `tests/test_storage.py`, real filesystem under `tmp_path`, no DB): 6 test cases — the file is written under `uploads` and the directory is created on first use; the returned `sha256` equals `hashlib.sha256(data).hexdigest()`; the on-disk bytes round-trip to the original; an image exceeding `MAX_UPLOAD_DIMENSION` raises `DocumentTooLargeError` and writes nothing; an image within the cap is stored successfully; a hostile `original_filename` (`../../etc/passwd`) does not escape `uploads` (on-disk name is the generated digest, `original_filename` stored sanitized) — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [ ] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
@@ -336,9 +337,9 @@ T10 -> T11 -> T12
 - [ ] `async save_questions(session_id: int, questions: list[Question], response_sections: dict[str, str], answer_key_sections: dict[str, str]) -> dict[str, int]` inserts one `questions` row per detected question (`label` from `q.label`, `text` from `q.texto`, `response_section` from `response_sections.get(q.label, "")`, `answer_key_section` from `answer_key_sections.get(q.label)` — `NULL` when absent, `position` = list order) and returns `{label: question_id}`
 - [ ] `async save_question_results(session_id: int, results: list[QuestionResult], question_ids: dict[str, int]) -> None` inserts one `question_results` row per result, keying `question_id` off `question_ids[result.label]` and storing `key_source = result.key_source.value`, `derived_answer`, `score`, `max_score`, `steps_json` (serialized `list[StepFeedback]` — partial credit + rationale), and `feedback`
 - [ ] `key_source` is persisted as its string value (`"uploaded"` | `"ai_derived"`); `derived_answer` may be `NULL`
-- [ ] Integration tests written (in `tests/test_repository.py`, `Question`/`QuestionResult`/`StepFeedback` fixtures built in-test): 6 test cases — `save_questions` inserts two questions in order and returns `{"1": id1, "2": id2}`; `save_questions` stores each question's matched `response_section` and `answer_key_section` (an absent answer-key section is `NULL`); `save_question_results` links two results to the right questions by label; a result's `steps` round-trip via JSON (partial credit + rationale preserved); a result with `derived_answer=None` and `key_source=AI_DERIVED` round-trips; a result with `key_source=UPLOADED` and a non-null `derived_answer` round-trips — compile, not executed
+- [ ] Integration tests written (in `tests/test_repository.py`, `Question`/`QuestionResult`/`StepFeedback` fixtures built in-test): 7 test cases — `save_questions` inserts two questions in order and returns `{"1": id1, "2": id2}`; `save_questions` stores each question's matched `response_section` and `answer_key_section` (an absent answer-key section is `NULL`); `save_question_results` links two results to the right questions by label; a result's `steps` round-trip via JSON (partial credit + rationale preserved); a result with `derived_answer=None` and `key_source=AI_DERIVED` round-trips; a result with `key_source=UPLOADED` and a non-null `derived_answer` round-trips; a question/result whose text contains `'`, `"`, and `;` round-trips verbatim (parameterized SQL, no injection) — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [ ] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
@@ -437,7 +438,7 @@ T10 -> T11 -> T12
 **Done when**:
 
 - [ ] `pytest -q -m integration` exits 0
-- [ ] Executed count matches the 36 integration tests authored (4 + 4 + 4 + 5 + 4 + 6 + 4 + 5), no deletions or skips
+- [ ] Executed count matches the 39 integration tests authored (5 + 4 + 4 + 6 + 4 + 7 + 4 + 5), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -459,7 +460,7 @@ T10 -> T11 -> T12
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 41 (total authored across dev tasks: 5 unit + 36 integration); every skip justified
+- [ ] Executed count = 44 (total authored across dev tasks: 5 unit + 39 integration); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

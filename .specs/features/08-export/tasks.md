@@ -184,11 +184,12 @@ T6 -> T7
 - [ ] Each section renders the score (`score` / `max_score`)
 - [ ] Each section renders every step's `title`, `awarded_points` / `maximum_points` (partial credit), and `rationale`
 - [ ] Each section renders the `feedback` verbatim
+- [ ] Student- and model-supplied text (`statement`, `response`, `feedback`, `derived_answer`, step `rationale`) is escaped so embedded Markdown/control syntax renders literally, never as formatting
 - [ ] When `key_source` is `AI_DERIVED`, the section renders the derived-answer block (`derived_answer`) and flags the key source in pt-BR
 - [ ] A totals line renders `total_score` / `total_max_score`
-- [ ] Unit tests written (in `tests/test_report.py`, using `ReportContent` fixtures in-test): 9 test cases — output is a non-empty `str`; header contains the title and `LGPD_NOTE` before any section; two questions produce two sections each introduced by its label; each section contains the statement and response verbatim; each section shows `score`/`max_score`; each step shows its title, awarded/maximum points, and rationale; `feedback` appears; an `AI_DERIVED` section includes the derived-answer block and key-source flag; the totals line renders `total_score`/`total_max_score` — compile, not executed
+- [ ] Unit tests written (in `tests/test_report.py`, using `ReportContent` fixtures in-test): 10 test cases — output is a non-empty `str`; header contains the title and `LGPD_NOTE` before any section; two questions produce two sections each introduced by its label; each section contains the statement and response verbatim; each section shows `score`/`max_score`; each step shows its title, awarded/maximum points, and rationale; `feedback` appears; an `AI_DERIVED` section includes the derived-answer block and key-source flag; the totals line renders `total_score`/`total_max_score`; content with Markdown syntax (`#`, `*`, `[x](url)`) is escaped and rendered literally — compile, not executed
 - [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 9 test cases declared (no silent deletions)
+- [ ] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
@@ -264,7 +265,7 @@ T6 -> T7
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 32 unit tests authored (6 + 6 + 9 + 5 + 6), no deletions or skips
+- [ ] Executed count matches the 33 unit tests authored (6 + 6 + 10 + 5 + 6), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -286,7 +287,7 @@ T6 -> T7
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 32 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 33 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

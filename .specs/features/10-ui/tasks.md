@@ -352,6 +352,7 @@ T12 -> T13
 - [ ] **Avaliar** builds the edited `Transcription` for the response (and answer key when present) via `filter_empty_lines` (empty lines dropped, `total_linhas_validas`/`observacoes_visuais` passed through), then builds an `EvaluationRequest` and calls `client.evaluate(...)`; the result is stored in `st.session_state`
 - [ ] The `EvaluationRequest` maps each confirmed question to `ConfirmedQuestion(label, statement, max_score)` and carries the document ids + edited transcriptions
 - [ ] Results render per question: step-by-step feedback (title, maximum/awarded points, rationale), partial credit, and score (UI-07)
+- [ ] Model- and student-supplied text (feedback, rationale, transcription) is rendered with safe widgets (`st.text`/`st.markdown` with `unsafe_allow_html=False`; never `unsafe_allow_html=True`) so untrusted content cannot inject HTML/JS
 - [ ] When `result.key_source == AI_DERIVED` (or `derived_answer` present), the AI-derived answer is displayed per question (UI-07)
 - [ ] A backend/connection failure surfaces a pt-BR `st.error` (no traceback)
 - [ ] Every label, heading, and message is pt-BR

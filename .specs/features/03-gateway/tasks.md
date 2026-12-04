@@ -129,10 +129,10 @@ T8 -> T9
 - [ ] `GatewayProvider(str, Enum)` with `OPENROUTER="openrouter"`, `CLOUDFLARE="cloudflare"`, `DEEPSEEK="deepseek"`, `GENERIC="generic"`
 - [ ] `GatewayProvider.parse(value: str)` maps the four values and raises `GatewayConfigError` on empty/unknown input
 - [ ] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; DeepSeek `https://api.deepseek.com`; generic `gateway_base_url`
-- [ ] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
-- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 9 test cases — generic valid; generic empty → error; generic malformed → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
+- [ ] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed, is not `https://` (plain `http://` allowed only for loopback `127.0.0.1`/`localhost`), or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
+- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 10 test cases — generic valid; generic empty → error; generic malformed → error; generic `http://` (non-loopback) → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 9 test cases declared (no silent deletions)
+- [ ] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -290,7 +290,7 @@ T8 -> T9
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 37 unit tests authored (3 + 9 + 5 + 4 + 5 + 6 + 5), no deletions or skips
+- [ ] Executed count matches the 38 unit tests authored (3 + 10 + 5 + 4 + 5 + 6 + 5), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -312,7 +312,7 @@ T8 -> T9
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 37 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 38 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

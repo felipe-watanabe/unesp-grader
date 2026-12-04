@@ -232,7 +232,7 @@ T13 -> T14 -> T15
 - [ ] `HOST = "127.0.0.1"` and `PORT = 8000` module constants defined (never `0.0.0.0`)
 - [ ] `MAX_BODY_BYTES = 50 * 1024 * 1024` and `REQUEST_TIMEOUT_SECONDS = 300.0` module constants defined
 - [ ] `ImageValidationError(Exception)` defined with a clear pt-BR message
-- [ ] `validate_image_dimensions(data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION) -> None` defined: opens `data` via `PIL.Image.open`, guards against `Image.DecompressionBombError`/`DecompressionBombWarning`, and raises `ImageValidationError` when the largest dimension exceeds `max_dimension` or the bytes cannot be decoded as an image
+- [ ] `validate_image_dimensions(data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION) -> None` defined for **image** files: opens `data` via `PIL.Image.open`, guards against `Image.DecompressionBombError`/`DecompressionBombWarning`, and raises `ImageValidationError` when the largest dimension exceeds `max_dimension` or the bytes cannot be decoded as an image (PDFs are validated separately by `04-vision`'s `rasterize_pdf` page-dimension cap)
 - [ ] `Image.MAX_IMAGE_PIXELS` is set (guarded) so decompression bombs are rejected before any resize/rasterize
 - [ ] Unit tests written (in `tests/test_api_safety.py`, Pillow-generated fixtures): 6 test cases — `HOST == "127.0.0.1"` and `PORT == 8000`; `MAX_BODY_BYTES > 0` and `REQUEST_TIMEOUT_SECONDS > 0`; an in-cap image passes; an over-cap image raises `ImageValidationError`; non-image bytes raise `ImageValidationError`; a decompression bomb (monkeypatched low `Image.MAX_IMAGE_PIXELS`) raises `ImageValidationError` — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
@@ -315,7 +315,7 @@ T13 -> T14 -> T15
 **Done when**:
 
 - [ ] `@router.post("/transcribe", response_model=TranscriptionResponse)` binds multipart `files: list[UploadFile]` (one or more) and `document_type: Annotated[str, Form()]`
-- [ ] For each file in order: read bytes → `validate_image_dimensions` → branch PDF (`pdf_to_data_urls`) vs image (`normalize_image` + `image_to_data_url`), accumulating `enhanced` (Stage 1) and `original` (Stage 2) data URLs
+- [ ] For each file in order: read bytes → branch PDF vs image (by content-type/extension) → validate (`validate_image_dimensions` for images, `rasterize_pdf`'s page-dimension cap for PDFs) → `pdf_to_data_urls` (PDF) or `normalize_image` + `image_to_data_url` (image), accumulating `enhanced` (Stage 1) and `original` (Stage 2) data URLs
 - [ ] A whole-document cache key is composed via `cache_key_for(sha256(concat(enhanced PNG bytes)), resolve_ocr_model(settings), PREPROCESSOR_VERSION)`; on a hit the cached `Transcription` is returned without invoking `transcribe()`; on a miss `transcribe(enhanced_data_urls, client=..., settings=...)` runs and the result is stored via `put_cached_transcription`
 - [ ] Original bytes are stored via `save_document_file` → `save_document(kind=document_type, files=...)`, yielding `document_id`
 - [ ] When `document_type == "statement"`, `questions = detect_questions(transcription)` populates the response; otherwise `questions` is `None`

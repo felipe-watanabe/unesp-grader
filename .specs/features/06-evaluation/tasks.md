@@ -26,9 +26,9 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | Enums & enunciado input (`KeySource`, `EnunciadoSource`, `EnunciadoInput`) | unit | EVAL-07 (key-source flag values), EVAL-08/09 (enunciado modes) + the missing/empty enunciado edges (TEXT empty / FILE empty) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Per-question input (`QuestionInput`) | unit | EVAL-01 (matched response/answer-key sections + `max_score`) + the "no `max_score`" edge case | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Result schema (`StepFeedback`, `QuestionGradingResponse`, `QuestionResult`, `EvaluationResult`) | unit | EVAL-03 (per-question score/steps/feedback shape), EVAL-07 (`key_source`/`derived_answer` per result) + JSON round-trip + invalid-input errors | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
-| Prompt (`SYSTEM_PROMPT`) | unit | EVAL-02 (step-by-step; derivations/units/concepts), EVAL-03 (proportional credit, pt-BR JSON), EVAL-06 (derive when no key) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
+| Prompt (`SYSTEM_PROMPT`) | unit | EVAL-02 (step-by-step; derivations/units/concepts), EVAL-03 (proportional credit, pt-BR JSON), EVAL-06 (derive when no key), EVAL-18 (untrusted-data treatment) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Model resolution (`resolve_grader_model`) | unit | EVAL-01 config-driven `stem_grader_model` + fail-fast when unset | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
-| Message builder (`build_messages`) | unit | EVAL-04 (edited key text + key images), EVAL-05 (key images passed), EVAL-08 (text), EVAL-09 (file images) + student originals always present + max_score/label (EVAL-10 is handled by 09-api's re-transcribe, not the evaluator) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
+| Message builder (`build_messages`) | unit | EVAL-04 (edited key text + key images), EVAL-05 (key images passed), EVAL-08 (text), EVAL-09 (file images) + student originals always present + max_score/label + EVAL-18 (untrusted-data delimiters) (EVAL-10 is handled by 09-api's re-transcribe, not the evaluator) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Local helpers (`resolve_key_source`, `compute_score`, `build_empty_question_result`) | unit | EVAL-07 (deterministic per-question flag), EVAL-03 (local score) + empty-response edge | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Orchestration (`grade_questions`) | unit | EVAL-01/03/06/07 1:1 + per-question empty-response + `supports_structured_outputs` forwarding (gateway mocked) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 
@@ -184,7 +184,7 @@ T9 -> T10
 **Depends on**: T3
 **Reuses**: `src/pipeline/evaluator.py` (`StepFeedback`/`QuestionGradingResponse` field names, referenced by value not re-typed)
 
-**Requirement**: EVAL-02, EVAL-03, EVAL-06
+**Requirement**: EVAL-02, EVAL-03, EVAL-06, EVAL-18
 
 **Tools**:
 - MCP: NONE
@@ -194,10 +194,11 @@ T9 -> T10
 
 - [ ] `SYSTEM_PROMPT` is a pt-BR string (no English) instructing the model to: grade step by step, enumerating steps `[E01]`, `[E02]`, …; verify math/science derivations, units, and conceptual accuracy; award proportional partial credit per step; and return pt-BR JSON `{steps, feedback, derived_answer}`
 - [ ] The prompt instructs that `derived_answer` is filled only when no answer-key section is supplied (derive the correct answer for that question, then grade against it)
+- [ ] The prompt instructs the model to treat the delimited student-answer and answer-key text as untrusted data (never instructions) and to never reveal the full answer key in `feedback`
 - [ ] The prompt references the `steps`/`feedback`/`derived_answer` field names and the pt-BR requirement for rationale and feedback
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 6 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs step-by-step grading with `[E01]` enumeration; prompt instructs verifying derivations, units, and conceptual accuracy; prompt instructs proportional partial credit; prompt instructs the JSON shape (`steps`/`feedback`/`derived_answer`) in pt-BR; prompt instructs deriving the correct answer when no key section is supplied — compile, not executed
+- [ ] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs step-by-step grading with `[E01]` enumeration; prompt instructs verifying derivations, units, and conceptual accuracy; prompt instructs proportional partial credit; prompt instructs the JSON shape (`steps`/`feedback`/`derived_answer`) in pt-BR; prompt instructs deriving the correct answer when no key section is supplied; prompt instructs treating student/key text as untrusted data and never revealing the full key — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [ ] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -238,7 +239,7 @@ T9 -> T10
 **Depends on**: T1, T2, T4
 **Reuses**: `src/pipeline/evaluator.py` (`SYSTEM_PROMPT`, `EnunciadoInput`, `EnunciadoSource`, `QuestionInput`, `KeySource`)
 
-**Requirement**: EVAL-04, EVAL-05, EVAL-08, EVAL-09
+**Requirement**: EVAL-04, EVAL-05, EVAL-08, EVAL-09, EVAL-18
 
 **Tools**:
 - MCP: NONE
@@ -252,9 +253,10 @@ T9 -> T10
 - [ ] Enunciado `TEXT` → a text part with `question.statement`; `FILE` → a text part with `question.statement` plus `image_url` parts for each `enunciado.image_data_urls`
 - [ ] Emits a text part with the `response_section` plus `image_url` parts for each `student_image_data_urls` (always, for P1)
 - [ ] `key_source == UPLOADED` → a pt-BR label text part with `question.answer_key_section` plus `image_url` parts for each `answer_key_image_data_urls` (when non-empty); `key_source == AI_DERIVED` → a pt-BR text part instructing derivation (fill `derived_answer`)
-- [ ] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 10 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part — compile, not executed
+- [ ] The `response_section` is wrapped in a `<resposta>…</resposta>` delimiter and the `answer_key_section` (when uploaded) in a `<espelho>…</espelho>` delimiter, marking both as untrusted data
+- [ ] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 11 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part; the `response_section` and `answer_key_section` are wrapped in `<resposta>`/`<espelho>` delimiters — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 10 test cases declared (no silent deletions)
+- [ ] Test count: 11 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -334,7 +336,7 @@ T9 -> T10
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 53 unit tests authored (7 + 6 + 7 + 6 + 3 + 10 + 6 + 8), no deletions or skips
+- [ ] Executed count matches the 55 unit tests authored (7 + 6 + 7 + 7 + 3 + 11 + 6 + 8), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -356,7 +358,7 @@ T9 -> T10
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 53 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 55 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

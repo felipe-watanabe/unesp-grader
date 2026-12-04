@@ -16,6 +16,7 @@ The UI and any future client need a stable, versioned HTTP interface to the ques
 | --- | --- |
 | Essay evaluation endpoint for now | Future feature; question grading is the current MVP |
 | Authentication / authorization | Local single-user app on loopback |
+| Cross-site request protection (CSRF) / DNS-rebinding defense | Loopback bind + CORS allowlist mitigate, but a malicious webpage can still *issue* requests to `127.0.0.1:8000`; accepted residual risk for a local single-user app |
 | Rate limiting | Local app; the gateway already applies its own limits |
 | Async job queue / SSE | MVP uses blocking sync POSTs with an explicit timeout |
 
