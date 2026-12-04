@@ -250,14 +250,14 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `_launch_app()` and `run_api_only()` call `configure_logging(level=resolve_log_level(settings.log_level), secrets=[gateway_api_key if set])` once before spawning
-- [ ] Backend-timeout message includes the log path (still pt-BR, still `SystemExit(1)`)
-- [ ] Port-in-use message includes the log path (still pt-BR, still `SystemExit(1)`)
-- [ ] Path is omitted when `configure_logging()` returns `None` (no misleading path)
-- [ ] Existing CLI tests updated: autouse fixture monkeypatches `configure_logging`; `make_process_mock` exposes an iterable `stdout`
-- [ ] Unit tests written for every Done-when criterion
-- [ ] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
-- [ ] Test count: 7 test cases declared
+- [x] `_launch_app()` and `run_api_only()` call `configure_logging(level=resolve_log_level(settings.log_level), secrets=[gateway_api_key if set])` once before spawning
+- [x] Backend-timeout message includes the log path (still pt-BR, still `SystemExit(1)`)
+- [x] Port-in-use message includes the log path (still pt-BR, still `SystemExit(1)`)
+- [x] Path is omitted when `configure_logging()` returns `None` (no misleading path)
+- [x] Existing CLI tests updated: autouse fixture monkeypatches `configure_logging`; `make_process_mock` exposes an iterable `stdout`
+- [x] Unit tests written for every Done-when criterion
+- [x] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
+- [x] Test count: 7 test cases declared
 
 **Tests**: unit
 **Gate**: build

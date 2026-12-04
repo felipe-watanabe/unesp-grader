@@ -14,11 +14,15 @@ import threading
 import time
 import webbrowser
 from collections.abc import Iterable
+from pathlib import Path
 from types import FrameType
 from typing import Any, NoReturn
 
 import httpx
 import keyring
+
+from src.core.config import get_settings
+from src.core.logging import configure_logging, resolve_log_level
 
 API_HOST = "127.0.0.1"
 API_PORT = 8000
@@ -36,6 +40,23 @@ logger = logging.getLogger(__name__)
 _api_process: subprocess.Popen[str] | None = None
 _ui_process: subprocess.Popen[str] | None = None
 _shutdown_event = threading.Event()
+_log_path: Path | None = None
+
+
+def _configure_logging() -> None:
+    """Resolve the log level and secrets, then install the file handler."""
+    global _log_path
+    settings = get_settings()
+    secrets = [settings.gateway_api_key] if settings.gateway_api_key else []
+    _log_path = configure_logging(
+        level=resolve_log_level(settings.log_level),
+        secrets=secrets,
+    )
+
+
+def _log_path_suffix() -> str:
+    """Return a pt-BR suffix naming the log file, or an empty string."""
+    return f" Detalhes salvos em {_log_path}." if _log_path else ""
 
 
 def _startup_kwargs() -> dict[str, Any]:
@@ -210,18 +231,23 @@ def _launch_app() -> None:
     global _api_process, _ui_process
 
     _install_lifecycle()
+    _configure_logging()
     _api_process = _start_api()
     try:
         _wait_healthy(API_HEALTH_URL)
     except TimeoutError:
-        logger.error("O backend não ficou pronto em 30 segundos; encerrando a aplicação.")
+        logger.error(
+            "O backend não ficou pronto em 30 segundos; encerrando a aplicação.%s",
+            _log_path_suffix(),
+        )
         _shutdown()
         raise SystemExit(1) from None
     if _port_in_use(UI_HOST, UI_PORT):
         logger.error(
-            "A porta %d já está em uso em %s; encerre o processo que a ocupa e tente novamente.",
+            "A porta %d já está em uso em %s; encerre o processo que a ocupa e tente novamente.%s",
             UI_PORT,
             UI_HOST,
+            _log_path_suffix(),
         )
         _shutdown()
         raise SystemExit(1)
@@ -236,6 +262,7 @@ def run_api_only() -> None:
     global _api_process
 
     _install_lifecycle()
+    _configure_logging()
     _api_process = _start_api()
     _wait_for_shutdown()
     _shutdown()

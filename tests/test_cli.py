@@ -6,6 +6,7 @@ import io
 import logging
 import subprocess
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from types import FrameType
 from unittest.mock import MagicMock, Mock
 
@@ -16,9 +17,16 @@ from src import cli
 
 @pytest.fixture(autouse=True)
 def reset_cli_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Isolate module-level child-process state between tests."""
+    """Isolate module-level child-process and logging state between tests."""
     monkeypatch.setattr(cli, "_api_process", None)
     monkeypatch.setattr(cli, "_ui_process", None)
+    monkeypatch.setattr(cli, "_log_path", None)
+    monkeypatch.setattr(cli, "configure_logging", Mock(return_value=None))
+    monkeypatch.setattr(
+        cli,
+        "get_settings",
+        Mock(return_value=Mock(log_level="INFO", gateway_api_key="")),
+    )
     cli._shutdown_event.clear()
     yield
     cli._shutdown_event.clear()
@@ -115,6 +123,119 @@ def test_start_api_returns_the_spawned_process(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(cli, "_spawn_reader", Mock())
 
     assert cli._start_api() is process
+
+
+def test_configure_logging_resolves_level_and_secrets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LOG-09: the level and non-empty gateway key are forwarded to the handler."""
+    settings = Mock(log_level="debug", gateway_api_key="sk-123")
+    monkeypatch.setattr(cli, "get_settings", Mock(return_value=settings))
+    configure = Mock(return_value=Path("/tmp/app.log"))
+    monkeypatch.setattr(cli, "configure_logging", configure)
+
+    cli._configure_logging()
+
+    configure.assert_called_once_with(level=logging.DEBUG, secrets=["sk-123"])
+    assert cli._log_path == Path("/tmp/app.log")
+
+
+def test_configure_logging_omits_empty_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-03: an unset gateway key is not passed to the redaction filter."""
+    settings = Mock(log_level="INFO", gateway_api_key="")
+    monkeypatch.setattr(cli, "get_settings", Mock(return_value=settings))
+    configure = Mock(return_value=None)
+    monkeypatch.setattr(cli, "configure_logging", configure)
+
+    cli._configure_logging()
+
+    configure.assert_called_once_with(level=logging.INFO, secrets=[])
+    assert cli._log_path is None
+
+
+def test_launch_app_configures_logging_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-05: the full app configures logging before launching."""
+    configure_logging = Mock()
+    monkeypatch.setattr(cli, "_configure_logging", configure_logging)
+    monkeypatch.setattr(subprocess, "Popen", make_popen([]))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli, "_open_browser", Mock())
+
+    cli.main([])
+
+    configure_logging.assert_called_once()
+
+
+def test_api_only_configures_logging_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-05: api-only also configures logging."""
+    configure_logging = Mock()
+    monkeypatch.setattr(cli, "_configure_logging", configure_logging)
+    monkeypatch.setattr(subprocess, "Popen", make_popen([]))
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+
+    cli.main(["api-only"])
+
+    configure_logging.assert_called_once()
+
+
+def test_timeout_message_includes_log_path(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LOG-05: the backend-timeout message names the log file."""
+    monkeypatch.setattr(cli, "_log_path", Path("/tmp/app.log"))
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=make_process_mock()))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock(side_effect=TimeoutError))
+    monkeypatch.setattr(cli.webbrowser, "open", Mock())
+    caplog.set_level(logging.ERROR)
+
+    with pytest.raises(SystemExit):
+        cli.main([])
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("Detalhes salvos em /tmp/app.log" in message for message in messages)
+
+
+def test_port_message_includes_log_path(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LOG-05: the port-in-use message names the log file."""
+    monkeypatch.setattr(cli, "_log_path", Path("/tmp/app.log"))
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=make_process_mock()))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    probe = MagicMock()
+    probe.bind.side_effect = OSError("address already in use")
+    sock = MagicMock()
+    sock.__enter__.return_value = probe
+    monkeypatch.setattr(cli.socket, "socket", MagicMock(return_value=sock))
+    monkeypatch.setattr(cli.webbrowser, "open", Mock())
+    caplog.set_level(logging.ERROR)
+
+    with pytest.raises(SystemExit):
+        cli.main([])
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("Detalhes salvos em /tmp/app.log" in message for message in messages)
+
+
+def test_timeout_message_omits_path_when_unconfigured(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LOG-05: no path is claimed when the log file could not be created."""
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=make_process_mock()))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock(side_effect=TimeoutError))
+    monkeypatch.setattr(cli.webbrowser, "open", Mock())
+    caplog.set_level(logging.ERROR)
+
+    with pytest.raises(SystemExit):
+        cli.main([])
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("O backend não ficou pronto" in message for message in messages)
+    assert all("Detalhes salvos" not in message for message in messages)
 
 
 def test_main_starts_api_server_on_loopback_8000(monkeypatch: pytest.MonkeyPatch) -> None:
