@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 MAX_EDGE_DEFAULT = 2048
 PREPROCESSOR_VERSION = "1"
@@ -40,3 +42,19 @@ def apply_clahe(
     clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
     enhanced = clahe.apply(grayscale)
     return Image.fromarray(enhanced, mode="L")
+
+
+@dataclass(frozen=True)
+class ProcessedImage:
+    """A normalized page image and its CLAHE-enhanced grayscale derivative."""
+
+    original: Image.Image
+    enhanced: Image.Image
+
+
+def normalize_image(
+    image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT
+) -> ProcessedImage:
+    """Normalize orientation and size, and derive a CLAHE-enhanced grayscale copy."""
+    original = resize_longest_edge(ImageOps.exif_transpose(image), max_edge=max_edge)
+    return ProcessedImage(original=original, enhanced=apply_clahe(original))

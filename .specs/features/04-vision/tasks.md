@@ -159,14 +159,14 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `@dataclass(frozen=True)` `ProcessedImage` defined with `original: Image.Image` and `enhanced: Image.Image`
-- [ ] `normalize_image(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> ProcessedImage` applies `ImageOps.exif_transpose` first, then `resize_longest_edge` to produce `.original`
-- [ ] `.enhanced` is `apply_clahe(.original)` — a grayscale `"L"` derivative; `.original` keeps its colour mode
-- [ ] `.original` and `.enhanced` share identical dimensions and orientation
-- [ ] An image with no EXIF metadata passes through the transpose step without rotation
-- [ ] Unit tests written (in `tests/test_preprocessor.py`, Pillow fixtures incl. an EXIF orientation tag set via `Image.Exif`): 5 test cases — EXIF orientation 6 → `.original` upright (dimensions swapped to the rotated orientation); no EXIF → no rotation; oversized input → `.original` capped at 2048 and `.enhanced` same dimensions; RGB input → `.original` stays `"RGB"` while `.enhanced` is `"L"`; `.enhanced` is a grayscale CLAHE derivative (mode `"L"`, same size as `.original`) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `@dataclass(frozen=True)` `ProcessedImage` defined with `original: Image.Image` and `enhanced: Image.Image`
+- [x] `normalize_image(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> ProcessedImage` applies `ImageOps.exif_transpose` first, then `resize_longest_edge` to produce `.original`
+- [x] `.enhanced` is `apply_clahe(.original)` — a grayscale `"L"` derivative; `.original` keeps its colour mode
+- [x] `.original` and `.enhanced` share identical dimensions and orientation
+- [x] An image with no EXIF metadata passes through the transpose step without rotation
+- [x] Unit tests written (in `tests/test_preprocessor.py`, Pillow fixtures incl. an EXIF orientation tag set via `Image.Exif`): 5 test cases — EXIF orientation 6 → `.original` upright (dimensions swapped to the rotated orientation); no EXIF → no rotation; oversized input → `.original` capped at 2048 and `.enhanced` same dimensions; RGB input → `.original` stays `"RGB"` while `.enhanced` is `"L"`; `.enhanced` is a grayscale CLAHE derivative (mode `"L"`, same size as `.original`) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
