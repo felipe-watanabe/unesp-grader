@@ -126,13 +126,13 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `GatewayProvider(str, Enum)` with `OPENROUTER="openrouter"`, `CLOUDFLARE="cloudflare"`, `DEEPSEEK="deepseek"`, `GENERIC="generic"`
-- [ ] `GatewayProvider.parse(value: str)` maps the four values and raises `GatewayConfigError` on empty/unknown input
-- [ ] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; DeepSeek `https://api.deepseek.com`; generic `gateway_base_url`
-- [ ] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed, is not `https://` (plain `http://` allowed only for loopback `127.0.0.1`/`localhost`), or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
-- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 10 test cases — generic valid; generic empty → error; generic malformed → error; generic `http://` (non-loopback) → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 10 test cases declared (no silent deletions)
+- [x] `GatewayProvider(str, Enum)` with `OPENROUTER="openrouter"`, `CLOUDFLARE="cloudflare"`, `DEEPSEEK="deepseek"`, `GENERIC="generic"`
+- [x] `GatewayProvider.parse(value: str)` maps the four values and raises `GatewayConfigError` on empty/unknown input
+- [x] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; DeepSeek `https://api.deepseek.com`; generic `gateway_base_url`
+- [x] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed, is not `https://` (plain `http://` allowed only for loopback `127.0.0.1`/`localhost`), or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
+- [x] Unit tests written (in `tests/test_gateway_providers.py`): 10 test cases — generic valid; generic empty → error; generic malformed → error; generic `http://` (non-loopback) → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
