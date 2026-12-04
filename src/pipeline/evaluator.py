@@ -214,3 +214,40 @@ def build_messages(
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": parts},
     ]
+
+
+EMPTY_RESPONSE_FEEDBACK = (
+    "Resposta em branco: nenhuma pontuação atribuída a esta questão."
+)
+
+
+class EvaluationInputError(Exception):
+    """Raised when a required grading input is missing."""
+
+
+def resolve_key_source(answer_key_section: str | None) -> KeySource:
+    """Return ``UPLOADED`` when a key section exists, else ``AI_DERIVED``."""
+    if answer_key_section:
+        return KeySource.UPLOADED
+    return KeySource.AI_DERIVED
+
+
+def compute_score(steps: list[StepFeedback]) -> float:
+    """Sum the awarded points locally instead of trusting a model-supplied score."""
+    return sum(step.awarded_points for step in steps)
+
+
+def build_empty_question_result(
+    label: str,
+    key_source: KeySource,
+    max_score: float,
+) -> QuestionResult:
+    """Build the zero-score result for a question with an empty response."""
+    return QuestionResult(
+        label=label,
+        key_source=key_source,
+        score=0.0,
+        max_score=max_score,
+        steps=[],
+        feedback=EMPTY_RESPONSE_FEEDBACK,
+    )

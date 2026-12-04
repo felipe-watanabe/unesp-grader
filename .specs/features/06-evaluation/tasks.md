@@ -278,14 +278,14 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `resolve_key_source(answer_key_section: str | None) -> KeySource` returns `UPLOADED` when the section is a non-empty string, else `AI_DERIVED`
-- [ ] `compute_score(steps: list[StepFeedback]) -> float` returns `sum(s.awarded_points for s in steps)`
-- [ ] `EMPTY_RESPONSE_FEEDBACK` module constant holds a pt-BR rationale for an empty response section
-- [ ] `build_empty_question_result(label: str, key_source: KeySource, max_score: float) -> QuestionResult` returns a `QuestionResult` with `score = 0.0`, empty `steps`, `feedback == EMPTY_RESPONSE_FEEDBACK`, and `derived_answer = None`
-- [ ] `EvaluationInputError(Exception)` defined with a clear pt-BR message for a missing enunciado
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 6 test cases — `resolve_key_source(None)` → `AI_DERIVED`; `resolve_key_source("")` → `AI_DERIVED`; `resolve_key_source("text")` → `UPLOADED`; `compute_score` sums `awarded_points`; `compute_score([])` → `0.0`; `build_empty_question_result` yields zero score + pt-BR feedback + preserved `label`/`key_source`/`max_score` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `resolve_key_source(answer_key_section: str | None) -> KeySource` returns `UPLOADED` when the section is a non-empty string, else `AI_DERIVED`
+- [x] `compute_score(steps: list[StepFeedback]) -> float` returns `sum(s.awarded_points for s in steps)`
+- [x] `EMPTY_RESPONSE_FEEDBACK` module constant holds a pt-BR rationale for an empty response section
+- [x] `build_empty_question_result(label: str, key_source: KeySource, max_score: float) -> QuestionResult` returns a `QuestionResult` with `score = 0.0`, empty `steps`, `feedback == EMPTY_RESPONSE_FEEDBACK`, and `derived_answer = None`
+- [x] `EvaluationInputError(Exception)` defined with a clear pt-BR message for a missing enunciado
+- [x] Unit tests written (in `tests/test_evaluator.py`): 6 test cases — `resolve_key_source(None)` → `AI_DERIVED`; `resolve_key_source("")` → `AI_DERIVED`; `resolve_key_source("text")` → `UPLOADED`; `compute_score` sums `awarded_points`; `compute_score([])` → `0.0`; `build_empty_question_result` yields zero score + pt-BR feedback + preserved `label`/`key_source`/`max_score` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

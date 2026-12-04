@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from src.core.config import Settings
 from src.pipeline.evaluator import (
+    EMPTY_RESPONSE_FEEDBACK,
     SYSTEM_PROMPT,
     EnunciadoInput,
     EnunciadoSource,
@@ -17,8 +18,11 @@ from src.pipeline.evaluator import (
     QuestionInput,
     QuestionResult,
     StepFeedback,
+    build_empty_question_result,
     build_messages,
+    compute_score,
     resolve_grader_model,
+    resolve_key_source,
 )
 
 
@@ -523,3 +527,59 @@ def test_build_messages_wraps_response_and_key_as_untrusted_data() -> None:
     texts = _text_parts(content)
     assert any("<resposta>" in text and "</resposta>" in text for text in texts)
     assert any("<espelho>" in text and "</espelho>" in text for text in texts)
+
+
+def test_resolve_key_source_none_is_ai_derived() -> None:
+    """EVAL-07: a missing key section flags the AI-derived path."""
+    assert resolve_key_source(None) is KeySource.AI_DERIVED
+
+
+def test_resolve_key_source_empty_is_ai_derived() -> None:
+    """EVAL-07: an empty key section flags the AI-derived path."""
+    assert resolve_key_source("") is KeySource.AI_DERIVED
+
+
+def test_resolve_key_source_text_is_uploaded() -> None:
+    """EVAL-07: a non-empty key section flags the uploaded path."""
+    assert resolve_key_source("gabarito") is KeySource.UPLOADED
+
+
+def test_compute_score_sums_awarded_points() -> None:
+    """EVAL-03: the per-question score is the local sum of awarded points."""
+    steps = [
+        StepFeedback(
+            step=1,
+            title="Etapa um",
+            maximum_points=1.0,
+            awarded_points=0.5,
+            rationale="Parcial.",
+        ),
+        StepFeedback(
+            step=2,
+            title="Etapa dois",
+            maximum_points=1.5,
+            awarded_points=1.5,
+            rationale="Completa.",
+        ),
+    ]
+
+    assert compute_score(steps) == 2.0
+
+
+def test_compute_score_empty_steps_is_zero() -> None:
+    """EVAL-03: no steps means a zero score."""
+    assert compute_score([]) == 0.0
+
+
+def test_build_empty_question_result_yields_zero_score_and_pt_br_feedback() -> None:
+    """Edge: an empty response yields a zero-score result with a pt-BR rationale."""
+    result = build_empty_question_result("3", KeySource.AI_DERIVED, 2.5)
+
+    assert result.score == 0.0
+    assert result.max_score == 2.5
+    assert result.label == "3"
+    assert result.key_source is KeySource.AI_DERIVED
+    assert result.steps == []
+    assert result.feedback == EMPTY_RESPONSE_FEEDBACK
+    assert result.feedback.strip()
+    assert result.derived_answer is None
