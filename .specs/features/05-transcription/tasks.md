@@ -33,8 +33,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 1. **Question detection mechanism**: chosen a deterministic enumeration pass (`detect_questions`, no LLM call). Alternative: an LLM-based detector for noisy OCR. Confirm deterministic is acceptable for the MVP.
 2. **`Question` output schema**: chosen `Question(label: str, texto: str)`; `detect_questions()` returns `list[Question]`. Confirm the field name `texto` (vs `texto_questao`/`enunciado`).
-3. **Enumeration grammar (TRSC-08 delimiters)**: chosen numeric `1.` (dot), alphanumeric `1a`/`1b` (optional trailing `.`/`)`), alphabetic `a)` (paren), roman `I.`/`II.` (dot). Confirm whether numeric should also accept `1)` and alphabetic `a.` — the spec examples use `1.` and `a)` only.
-4. **`match_sections()` output schema (TRSC-09)**: chosen `dict[str, str]` mapping `label -> section text`. Alternatives: `list[Question]` (reuse), or a dedicated `MatchedSection` model. Confirm, and whether the section text includes the label line or only the body.
+3. **Enumeration grammar (TRSC-08 delimiters)** — RESOLVED (AD-006): numeric `1.` and `1)`, alphabetic `a)` and `a.`, alphanumeric `1a`/`1b` (optional trailing `.`/`)`), roman `I.`/`II.`; the label is normalized by stripping a trailing `.` or `)`.
+4. **`match_sections()` output schema (TRSC-09)** — RESOLVED (AD-006): `dict[str, str]` mapping `label -> section text`, where the section text includes the label line plus its body.
 5. **Statement vs response/key distinction**: chosen that the caller (not `transcribe()`) decides which transcription to feed `detect_questions()` / `match_sections()`; `transcribe()` stays document-type-agnostic. Confirm no document-type argument is needed.
 6. **Leading preamble lines** (statement header before the first enumeration, e.g. "Questões"): chosen to be prepended to the first question's `texto`. Alternative: discarded. Confirm.
 7. **Unlabeled-question label value** (edge case "no recognizable enumeration"): chosen `label=""` with `texto` = the whole joined statement. Alternative: a sentinel like `"__UNLABELED__"`. Confirm.

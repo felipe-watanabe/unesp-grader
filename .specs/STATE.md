@@ -42,6 +42,13 @@
 - **Date**: 2026-12-03
 - **Status**: active
 
+### AD-006
+- **Decision**: (1) `parse_enumeration` recognizes numeric (`1.`/`1)`), alphabetic (`a)`/`a.`), alphanumeric (`1a`/`1b`), and roman (`I.`/`II.`) enumerations, normalizing the label by stripping a trailing `.` or `)`. (2) `match_sections` returns `label -> section text` where the section text includes the label line plus its body.
+- **Reason**: The `match_sections` tests label sections with `1)` (numeric paren), so the grammar must accept paren for numeric; including the label line keeps sections verbatim for the grader.
+- **Scope**: `src/pipeline/questions.py`
+- **Date**: 2026-12-03
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
