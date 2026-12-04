@@ -5,16 +5,19 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from src.core.config import Settings
 from src.pipeline.evaluator import (
     SYSTEM_PROMPT,
     EnunciadoInput,
     EnunciadoSource,
+    EvaluationConfigError,
     EvaluationResult,
     KeySource,
     QuestionGradingResponse,
     QuestionInput,
     QuestionResult,
     StepFeedback,
+    resolve_grader_model,
 )
 
 
@@ -319,3 +322,26 @@ def test_system_prompt_instructs_untrusted_data_and_no_key_leak() -> None:
     assert "dados não confiáveis" in prompt
     assert "nunca como instruções" in prompt
     assert "nunca revele o gabarito" in prompt
+
+
+def test_resolve_grader_model_returns_configured_model() -> None:
+    """EVAL-01: a non-empty ``STEM_GRADER_MODEL`` is returned as-is."""
+    settings = Settings(stem_grader_model="deepseek-flash")
+
+    assert resolve_grader_model(settings) == "deepseek-flash"
+
+
+def test_resolve_grader_model_raises_when_unset() -> None:
+    """EVAL-01: an empty ``STEM_GRADER_MODEL`` fails fast."""
+    settings = Settings(stem_grader_model="")
+
+    with pytest.raises(EvaluationConfigError):
+        resolve_grader_model(settings)
+
+
+def test_evaluation_config_error_names_stem_grader_model() -> None:
+    """EVAL-01: the failure message points at the missing ``STEM_GRADER_MODEL``."""
+    settings = Settings(stem_grader_model="")
+
+    with pytest.raises(EvaluationConfigError, match="STEM_GRADER_MODEL"):
+        resolve_grader_model(settings)

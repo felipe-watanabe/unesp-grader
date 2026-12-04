@@ -11,6 +11,8 @@ from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from src.core.config import Settings, get_settings
+
 SYSTEM_PROMPT = """Você é um corretor pedagógico experiente de questões discursivas da segunda fase da UNESP (Vunesp).
 
 Sua tarefa é corrigir uma única questão, atribuindo pontuação parcial proporcional ao desempenho do estudante.
@@ -38,6 +40,23 @@ Regras sobre o gabarito e a resposta do estudante:
 - Preencha o campo "derived_answer" apenas quando nenhuma seção de gabarito for fornecida. Nesse caso, primeiro derive a resposta correta para a questão e, em seguida, corrija a resposta do estudante comparando-a com essa resposta derivada.
 - Quando uma seção de gabarito for fornecida, corrija contra ela e deixe "derived_answer" como null.
 """
+
+
+class EvaluationConfigError(Exception):
+    """Raised when the question-grader model is not configured."""
+
+
+def resolve_grader_model(settings: Settings | None = None) -> str:
+    """Return the configured question-grader model, failing fast when unset."""
+    resolved = settings if settings is not None else get_settings()
+
+    model = resolved.stem_grader_model.strip()
+    if model:
+        return model
+
+    raise EvaluationConfigError(
+        "Nenhum modelo de correção configurado: defina STEM_GRADER_MODEL."
+    )
 
 
 class KeySource(str, Enum):  # noqa: UP042 - design fixes the str-Enum contract

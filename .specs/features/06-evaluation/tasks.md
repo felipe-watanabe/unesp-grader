@@ -220,12 +220,12 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `EvaluationConfigError(Exception)` defined with a clear pt-BR message naming the missing `STEM_GRADER_MODEL`
-- [ ] `resolve_grader_model(settings: Settings | None = None) -> str` returns `settings.stem_grader_model` when non-empty, else raises `EvaluationConfigError`
-- [ ] Uses `get_settings()` when no `settings` is passed
-- [ ] Unit tests written (in `tests/test_evaluator.py`, using a `Settings` built in-test, no network): 3 test cases — non-empty `stem_grader_model` returned as-is; empty `stem_grader_model` → `EvaluationConfigError`; the error message names `STEM_GRADER_MODEL` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 3 test cases declared (no silent deletions)
+- [x] `EvaluationConfigError(Exception)` defined with a clear pt-BR message naming the missing `STEM_GRADER_MODEL`
+- [x] `resolve_grader_model(settings: Settings | None = None) -> str` returns `settings.stem_grader_model` when non-empty, else raises `EvaluationConfigError`
+- [x] Uses `get_settings()` when no `settings` is passed
+- [x] Unit tests written (in `tests/test_evaluator.py`, using a `Settings` built in-test, no network): 3 test cases — non-empty `stem_grader_model` returned as-is; empty `stem_grader_model` → `EvaluationConfigError`; the error message names `STEM_GRADER_MODEL` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 3 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
