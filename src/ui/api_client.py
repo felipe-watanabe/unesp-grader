@@ -8,6 +8,7 @@ requests, parses responses into the UI-local wire models, and raises a pt-BR
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
 
 import httpx
@@ -15,7 +16,10 @@ import httpx
 from src.ui.models import (
     EvaluationRequest,
     EvaluationResponse,
+    Export,
     HealthInfo,
+    HistoryItem,
+    HistoryRecord,
     Line,
     TranscriptionResponse,
 )
@@ -53,6 +57,16 @@ def _detail_from_response(response: httpx.Response) -> str | None:
 def filter_empty_lines(lines: list[Line]) -> list[Line]:
     """Drop lines whose ``texto`` is empty or whitespace-only, preserving order."""
     return [line for line in lines if line.texto.strip()]
+
+
+def _filename_from_disposition(header: str | None, fallback: str) -> str:
+    """Extract the filename from a ``Content-Disposition`` header, else use ``fallback``."""
+    if not header:
+        return fallback
+    match = re.search(r'filename="?([^";]+)"?', header)
+    if match is None:
+        return fallback
+    return match.group(1)
 
 
 class ApiClient:
@@ -102,3 +116,19 @@ class ApiClient:
     def evaluate(self, request: EvaluationRequest) -> EvaluationResponse:
         response = self._request("POST", "/evaluate", json=request.to_dict())
         return EvaluationResponse.from_dict(response.json())
+
+    def list_history(self) -> list[HistoryItem]:
+        response = self._request("GET", "/history")
+        return [HistoryItem.from_dict(item) for item in response.json()]
+
+    def get_history(self, record_id: int) -> HistoryRecord:
+        response = self._request("GET", f"/history/{record_id}")
+        return HistoryRecord.from_dict(response.json())
+
+    def export_report(self, record_id: int, fmt: str) -> Export:
+        response = self._request("GET", f"/history/{record_id}/export", params={"format": fmt})
+        media_type = response.headers.get("content-type", "").split(";")[0].strip()
+        filename = _filename_from_disposition(
+            response.headers.get("content-disposition"), f"relatorio.{fmt}"
+        )
+        return Export(content=response.content, media_type=media_type, filename=filename)

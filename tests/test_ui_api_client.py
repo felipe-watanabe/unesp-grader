@@ -596,3 +596,165 @@ def test_evaluate_4xx_raises_api_error_with_detail() -> None:
 
     assert excinfo.value.message == "Informe a pontuação máxima da questão."
     client.close()
+
+
+def _history_record_payload(record_id: int = 12) -> dict:
+    return {
+        "id": record_id,
+        "created_at": "2026-12-04T11:00:00",
+        "response_document": {
+            "id": 1,
+            "kind": "response",
+            "files": [{"position": 1, "original_filename": "resposta.png"}],
+        },
+        "statement_document": None,
+        "answer_key_document": None,
+        "questions": [
+            {
+                "label": "1",
+                "text": "Enunciado.",
+                "response_section": "Resposta.",
+                "answer_key_section": None,
+            }
+        ],
+        "results": [_question_result("1")],
+    }
+
+
+def test_list_history_parses_two_items() -> None:
+    """UI-11: the history list parses each summary item."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/history"
+        return httpx.Response(
+            200,
+            json=[
+                {"id": 1, "created_at": "2026-12-04T09:00:00", "total_score": 3.0},
+                {"id": 2, "created_at": "2026-12-04T10:00:00", "total_score": 4.5},
+            ],
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    items = client.list_history()
+
+    assert [item.id for item in items] == [1, 2]
+    assert [item.total_score for item in items] == [3.0, 4.5]
+    client.close()
+
+
+def test_get_history_parses_full_record() -> None:
+    """UI-11: a history record parses documents, matched questions, and results."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/history/12"
+        return httpx.Response(200, json=_history_record_payload(12))
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    record = client.get_history(12)
+
+    assert record.id == 12
+    assert record.response_document is not None
+    assert record.response_document.files[0].original_filename == "resposta.png"
+    assert record.answer_key_document is None
+    assert record.questions[0].text == "Enunciado."
+    assert record.results[0].score == 1.0
+    client.close()
+
+
+def test_get_history_404_raises_api_error_with_detail() -> None:
+    """UI-11: an unknown record id surfaces the backend 404 ``detail``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404, json={"detail": "Registro não encontrado."})
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ApiError) as excinfo:
+        client.get_history(999)
+
+    assert excinfo.value.message == "Registro não encontrado."
+    client.close()
+
+
+def test_export_report_pdf_returns_bytes_media_type_and_filename() -> None:
+    """UI-08: a PDF export returns content, ``application/pdf``, and a ``.pdf`` name."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == "GET"
+        assert request.url.path == "/api/v1/history/42/export"
+        assert request.url.params["format"] == "pdf"
+        return httpx.Response(
+            200,
+            content=b"%PDF-1.4 relatorio",
+            headers={
+                "content-type": "application/pdf",
+                "content-disposition": 'attachment; filename="relatorio-42.pdf"',
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    export = client.export_report(42, "pdf")
+
+    assert export.content == b"%PDF-1.4 relatorio"
+    assert export.media_type == "application/pdf"
+    assert export.filename == "relatorio-42.pdf"
+    client.close()
+
+
+def test_export_report_markdown_uses_response_media_type_and_default_filename() -> None:
+    """UI-08: a Markdown export without a disposition falls back to ``relatorio.md``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["format"] == "md"
+        return httpx.Response(
+            200,
+            content=b"# Relatorio",
+            headers={"content-type": "text/markdown; charset=utf-8"},
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    export = client.export_report(42, "md")
+
+    assert export.content == b"# Relatorio"
+    assert export.media_type == "text/markdown"
+    assert export.filename == "relatorio.md"
+    client.close()
+
+
+def test_export_report_400_raises_api_error_with_detail() -> None:
+    """UI-08: an invalid export format surfaces the backend 400 ``detail``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "Formato inválido. Use 'pdf' ou 'md'."})
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ApiError) as excinfo:
+        client.export_report(42, "docx")
+
+    assert excinfo.value.message == "Formato inválido. Use 'pdf' ou 'md'."
+    client.close()

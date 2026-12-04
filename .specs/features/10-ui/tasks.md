@@ -263,13 +263,13 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `list_history() -> list[HistoryItem]` issues `GET /history` and parses the list
-- [ ] `get_history(record_id: int) -> HistoryRecord` issues `GET /history/{record_id}` and parses the record (document refs, matched questions, per-question results)
-- [ ] `export_report(record_id: int, fmt: str) -> Export` issues `GET /history/{record_id}/export?format={fmt}` and returns `(content: bytes, media_type: str, filename: str)` (media type from the response `content-type`; filename from `Content-Disposition` when present, else a default `relatorio.{pdf|md}`)
-- [ ] All three raise `ApiError` (pt-BR) on non-2xx (including 404 unknown id and 400 bad format)
-- [ ] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `list_history` parses two items; `get_history` parses a full record; `get_history` 404 raises `ApiError` with the backend `detail`; `export_report(format="pdf")` returns bytes + `application/pdf` + a `.pdf` filename; `export_report(format="md")` returns bytes + `text/markdown`; `export_report` 400 raises `ApiError` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `list_history() -> list[HistoryItem]` issues `GET /history` and parses the list
+- [x] `get_history(record_id: int) -> HistoryRecord` issues `GET /history/{record_id}` and parses the record (document refs, matched questions, per-question results)
+- [x] `export_report(record_id: int, fmt: str) -> Export` issues `GET /history/{record_id}/export?format={fmt}` and returns `(content: bytes, media_type: str, filename: str)` (media type from the response `content-type`; filename from `Content-Disposition` when present, else a default `relatorio.{pdf|md}`)
+- [x] All three raise `ApiError` (pt-BR) on non-2xx (including 404 unknown id and 400 bad format)
+- [x] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `list_history` parses two items; `get_history` parses a full record; `get_history` 404 raises `ApiError` with the backend `detail`; `export_report(format="pdf")` returns bytes + `application/pdf` + a `.pdf` filename; `export_report(format="md")` returns bytes + `text/markdown`; `export_report` 400 raises `ApiError` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
