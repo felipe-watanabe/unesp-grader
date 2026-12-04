@@ -140,9 +140,9 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `.gitattributes` enforces `* text=auto eol=lf`
-- [ ] `.pre-commit-config.yaml` configures gitleaks to block commits containing secret patterns
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] `.gitattributes` enforces `* text=auto eol=lf`
+- [x] `.pre-commit-config.yaml` configures gitleaks to block commits containing secret patterns
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
