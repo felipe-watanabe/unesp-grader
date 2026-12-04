@@ -116,13 +116,13 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `src/api/__init__.py` empty package marker exists
-- [ ] `HealthResponse(BaseModel)` defined with `status: Literal["ok", "degraded"]`, `gateway_provider: str`, `keyring_backend: str`, `database: str`
-- [ ] `ErrorResponse(BaseModel)` defined with `detail: str`
-- [ ] `HealthResponse.model_validate_json(...)` parses the spec shape; an unknown `status` value raises a Pydantic `ValidationError`
-- [ ] Unit tests written (in `tests/test_api_schemas.py`): 4 test cases — `HealthResponse` exposes its four fields and validates; `HealthResponse` round-trips via `model_validate_json`; `ErrorResponse` round-trips a pt-BR `detail`; `src.api.schemas` imports cleanly — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `src/api/__init__.py` empty package marker exists
+- [x] `HealthResponse(BaseModel)` defined with `status: Literal["ok", "degraded"]`, `gateway_provider: str`, `keyring_backend: str`, `database: str`
+- [x] `ErrorResponse(BaseModel)` defined with `detail: str`
+- [x] `HealthResponse.model_validate_json(...)` parses the spec shape; an unknown `status` value raises a Pydantic `ValidationError`
+- [x] Unit tests written (in `tests/test_api_schemas.py`): 4 test cases — `HealthResponse` exposes its four fields and validates; `HealthResponse` round-trips via `model_validate_json`; `ErrorResponse` round-trips a pt-BR `detail`; `src.api.schemas` imports cleanly — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
