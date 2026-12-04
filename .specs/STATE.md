@@ -45,11 +45,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform, 02-core, 03-gateway complete (verified PASS); 04-vision next
-- **Completed**: 01-platform + 02-core + 03-gateway committed + Verifier PASS; spec/design/tasks for all 10 validated
+- **Phase / Task**: Execute in progress — 01-platform, 02-core, 03-gateway, 04-vision complete (verified PASS); 05-transcription next
+- **Completed**: 01-platform + 02-core + 03-gateway + 04-vision committed + Verifier PASS; spec/design/tasks for all 10 validated
 - **In-progress** (file:line): none
-- **Test execution**: green — 75 unit tests (15 platform + 19 core + 41 gateway)
-- **Next step**: Begin 04-vision Execute (Phase 1: image normalization)
+- **Test execution**: green — 109 unit tests (15 platform + 19 core + 41 gateway + 34 vision)
+- **Next step**: Begin 05-transcription Execute (Phase 1: schema, prompt & model selection)
 - **Blockers**: none
 - **Uncommitted files**: none (committing validation.md + lessons now)
 - **Branch**: main
