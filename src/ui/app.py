@@ -6,17 +6,19 @@ through :class:`src.ui.api_client.ApiClient`. It imports no backend package.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 import streamlit as st
 
 from src.ui.api_client import (
-    GENERIC_ERROR_MESSAGE,
     ApiClient,
     ApiError,
     FilePayload,
     filter_empty_lines,
+    generic_error_message,
+    get_log_path,
 )
 from src.ui.models import (
     AI_DERIVED,
@@ -34,6 +36,8 @@ from src.ui.models import (
 
 MODE_QUESTION = "Questão Dissertativa"
 MODE_ESSAY = "Redação UNESP"
+
+logger = logging.getLogger(__name__)
 
 STATEMENT_TEXT = "Texto"
 STATEMENT_FILE = "Arquivo"
@@ -95,7 +99,8 @@ def _call[T](action: Callable[[], T]) -> T | None:
         st.error(error.message)
     except Exception:
         # The UI must never surface a traceback to the user.
-        st.error(GENERIC_ERROR_MESSAGE)
+        logger.exception("Unexpected error in the UI.")
+        st.error(generic_error_message(get_log_path()))
     return None
 
 
@@ -128,7 +133,8 @@ def _render_health_badge(client: ApiClient) -> None:
         return
     except Exception:
         # The UI must never surface a traceback to the user.
-        st.error(GENERIC_ERROR_MESSAGE)
+        logger.exception("Unexpected error while checking server health.")
+        st.error(generic_error_message(get_log_path()))
         return
 
     if health.status == "ok":
@@ -359,7 +365,7 @@ def _render_evaluate_step(
     )
     if st.button("Avaliar", type="primary", key="evaluate", disabled=not can_evaluate):
         if response is None or response_lines is None:
-            st.error(GENERIC_ERROR_MESSAGE)
+            st.error(generic_error_message(get_log_path()))
         else:
             request = _build_evaluation_request(
                 response=response,

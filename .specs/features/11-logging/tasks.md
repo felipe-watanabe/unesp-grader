@@ -306,11 +306,11 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `_call()` generic `except Exception` logs via `logging.exception` and shows `generic_error_message(get_log_path())`
-- [ ] `_render_health_badge()` generic `except Exception` does the same
-- [ ] The `st.error(GENERIC_ERROR_MESSAGE)` at the evaluate step uses `generic_error_message(get_log_path())`
-- [ ] Expected `ApiError` branches are unchanged (no path on validation/backend messages)
-- [ ] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
+- [x] `_call()` generic `except Exception` logs via `logging.exception` and shows `generic_error_message(get_log_path())`
+- [x] `_render_health_badge()` generic `except Exception` does the same
+- [x] The `st.error(GENERIC_ERROR_MESSAGE)` at the evaluate step uses `generic_error_message(get_log_path())`
+- [x] Expected `ApiError` branches are unchanged (no path on validation/backend messages)
+- [x] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
 
 **Tests**: none (declarative script; verified by static read)
 **Gate**: build
