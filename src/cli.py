@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import webbrowser
+from collections.abc import Iterable
 from types import FrameType
 from typing import Any, NoReturn
 
@@ -32,8 +33,8 @@ SECRET_NAMES = ("GATEWAY_API_KEY", "CF_ACCOUNT_ID", "CF_GATEWAY_ID")
 
 logger = logging.getLogger(__name__)
 
-_api_process: subprocess.Popen[bytes] | None = None
-_ui_process: subprocess.Popen[bytes] | None = None
+_api_process: subprocess.Popen[str] | None = None
+_ui_process: subprocess.Popen[str] | None = None
 _shutdown_event = threading.Event()
 
 
@@ -44,9 +45,24 @@ def _startup_kwargs() -> dict[str, Any]:
     return {}
 
 
-def _start_api() -> subprocess.Popen[bytes]:
-    """Spawn the FastAPI server on loopback."""
-    return subprocess.Popen(
+def _forward_output(stream: Iterable[str], logger: logging.Logger) -> None:
+    """Forward each subprocess output line (rstripped) to the logger at INFO."""
+    for line in stream:
+        logger.info(line.rstrip("\n"))
+
+
+def _spawn_reader(process: subprocess.Popen[str]) -> None:
+    """Read ``process.stdout`` on a daemon thread and forward it to the logger."""
+    threading.Thread(
+        target=_forward_output,
+        args=(process.stdout, logger),
+        daemon=True,
+    ).start()
+
+
+def _start_api() -> subprocess.Popen[str]:
+    """Spawn the FastAPI server on loopback, capturing its output to the log."""
+    process = subprocess.Popen(
         [
             sys.executable,
             "-m",
@@ -57,13 +73,20 @@ def _start_api() -> subprocess.Popen[bytes]:
             "--port",
             str(API_PORT),
         ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         **_startup_kwargs(),
     )
+    _spawn_reader(process)
+    return process
 
 
-def _start_ui() -> subprocess.Popen[bytes]:
-    """Spawn the Streamlit UI on loopback."""
-    return subprocess.Popen(
+def _start_ui() -> subprocess.Popen[str]:
+    """Spawn the Streamlit UI on loopback, capturing its output to the log."""
+    process = subprocess.Popen(
         [
             sys.executable,
             "-m",
@@ -77,8 +100,15 @@ def _start_ui() -> subprocess.Popen[bytes]:
             "--server.headless",
             "true",
         ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
         **_startup_kwargs(),
     )
+    _spawn_reader(process)
+    return process
 
 
 def _wait_healthy(url: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> None:

@@ -222,13 +222,13 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `_start_api()` and `_start_ui()` pass `stdout=PIPE, stderr=STDOUT, text=True, encoding="utf-8", errors="replace"`
-- [ ] `_spawn_reader()` starts a daemon thread reading `process.stdout`
-- [ ] `_forward_output()` forwards each rstrip'd line to the logger at `INFO`
-- [ ] `_api_process`/`_ui_process`/`_start_*` annotations updated to `Popen[str]` (mypy clean)
-- [ ] Unit tests written for every Done-when criterion
-- [ ] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
-- [ ] Test count: 5 test cases declared
+- [x] `_start_api()` and `_start_ui()` pass `stdout=PIPE, stderr=STDOUT, text=True, encoding="utf-8", errors="replace"`
+- [x] `_spawn_reader()` starts a daemon thread reading `process.stdout`
+- [x] `_forward_output()` forwards each rstrip'd line to the logger at `INFO`
+- [x] `_api_process`/`_ui_process`/`_start_*` annotations updated to `Popen[str]` (mypy clean)
+- [x] Unit tests written for every Done-when criterion
+- [x] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
+- [x] Test count: 5 test cases declared
 
 **Tests**: unit
 **Gate**: compile

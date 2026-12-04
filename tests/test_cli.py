@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 import subprocess
 from collections.abc import Callable, Iterator
@@ -27,6 +28,7 @@ def make_process_mock() -> Mock:
     """Return a process whose ``poll`` reports it is still running."""
     process = Mock()
     process.poll.return_value = None
+    process.stdout = io.StringIO("")
     return process
 
 
@@ -41,6 +43,78 @@ def make_popen(events: list[str]) -> Mock:
         return make_process_mock()
 
     return Mock(side_effect=spawn)
+
+
+def test_forward_output_forwards_each_line_stripped() -> None:
+    """LOG-02: each subprocess line is forwarded at INFO without its newline."""
+    sink = Mock()
+
+    cli._forward_output(["line one\n", "line two\n"], sink)
+
+    sink.info.assert_any_call("line one")
+    sink.info.assert_any_call("line two")
+    assert sink.info.call_count == 2
+
+
+def test_spawn_reader_starts_daemon_thread(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-02: output is read on a daemon thread bound to the process stdout."""
+    thread = Mock()
+    monkeypatch.setattr(cli.threading, "Thread", thread)
+    process = make_process_mock()
+
+    cli._spawn_reader(process)
+
+    thread.assert_called_once()
+    kwargs = thread.call_args.kwargs
+    assert kwargs["daemon"] is True
+    assert kwargs["target"] is cli._forward_output
+
+
+def test_start_api_redirects_output_and_spawns_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LOG-02: the API process is spawned with piped, merged text output."""
+    popen = Mock(return_value=make_process_mock())
+    reader = Mock()
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_spawn_reader", reader)
+
+    cli._start_api()
+
+    kwargs = popen.call_args.kwargs
+    assert kwargs["stdout"] is subprocess.PIPE
+    assert kwargs["stderr"] is subprocess.STDOUT
+    assert kwargs["text"] is True
+    assert kwargs["encoding"] == "utf-8"
+    assert kwargs["errors"] == "replace"
+    reader.assert_called_once()
+
+
+def test_start_ui_redirects_output_and_spawns_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """LOG-02: the UI process is spawned with piped, merged text output."""
+    popen = Mock(return_value=make_process_mock())
+    reader = Mock()
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_spawn_reader", reader)
+
+    cli._start_ui()
+
+    kwargs = popen.call_args.kwargs
+    assert kwargs["stdout"] is subprocess.PIPE
+    assert kwargs["stderr"] is subprocess.STDOUT
+    assert kwargs["text"] is True
+    reader.assert_called_once()
+
+
+def test_start_api_returns_the_spawned_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-02: the spawned process is returned to the caller."""
+    process = make_process_mock()
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=process))
+    monkeypatch.setattr(cli, "_spawn_reader", Mock())
+
+    assert cli._start_api() is process
 
 
 def test_main_starts_api_server_on_loopback_8000(monkeypatch: pytest.MonkeyPatch) -> None:
