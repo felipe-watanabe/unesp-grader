@@ -8,8 +8,12 @@ from pydantic import ValidationError
 from src.pipeline.evaluator import (
     EnunciadoInput,
     EnunciadoSource,
+    EvaluationResult,
     KeySource,
+    QuestionGradingResponse,
     QuestionInput,
+    QuestionResult,
+    StepFeedback,
 )
 
 
@@ -141,3 +145,111 @@ def test_question_input_round_trips_json() -> None:
     assert question.answer_key_section == "v = Δs/Δt"
     assert question.max_score == 3.0
     assert QuestionInput.model_validate_json(question.model_dump_json()) == question
+
+
+def test_step_feedback_exposes_five_fields() -> None:
+    """EVAL-03: each grading step exposes its points and rationale."""
+    assert set(StepFeedback.model_fields) == {
+        "step",
+        "title",
+        "maximum_points",
+        "awarded_points",
+        "rationale",
+    }
+
+    step = StepFeedback(
+        step=1,
+        title="Identifica a fórmula",
+        maximum_points=2.0,
+        awarded_points=1.5,
+        rationale="Fórmula correta, mas com unidade ausente.",
+    )
+
+    assert step.step == 1
+    assert step.title == "Identifica a fórmula"
+    assert step.maximum_points == 2.0
+    assert step.awarded_points == 1.5
+    assert step.rationale == "Fórmula correta, mas com unidade ausente."
+
+
+def test_question_grading_response_round_trips_spec_json() -> None:
+    """EVAL-03: the model response parses and round-trips the spec JSON shape."""
+    payload = (
+        '{"steps": [{"step": 1, "title": "Aplica a fórmula", '
+        '"maximum_points": 2.0, "awarded_points": 1.5, '
+        '"rationale": "Cálculo correto, unidade incorreta."}], '
+        '"feedback": "Bom domínio do conceito.", "derived_answer": null}'
+    )
+
+    response = QuestionGradingResponse.model_validate_json(payload)
+
+    assert response.steps[0].step == 1
+    assert response.steps[0].awarded_points == 1.5
+    assert response.feedback == "Bom domínio do conceito."
+    assert QuestionGradingResponse.model_validate_json(response.model_dump_json()) == response
+
+
+def test_question_grading_response_defaults_derived_answer_to_none() -> None:
+    """EVAL-07: an uploaded-key grading carries no derived answer."""
+    response = QuestionGradingResponse(steps=[], feedback="Resposta em branco.")
+
+    assert response.derived_answer is None
+
+
+def test_question_result_round_trips_full_shape() -> None:
+    """EVAL-03/07: the per-question result parses the full spec shape."""
+    payload = (
+        '{"label": "1", "key_source": "uploaded", "derived_answer": null, '
+        '"score": 1.5, "max_score": 2.0, '
+        '"steps": [{"step": 1, "title": "Aplica a fórmula", '
+        '"maximum_points": 2.0, "awarded_points": 1.5, '
+        '"rationale": "Cálculo correto, unidade incorreta."}], '
+        '"feedback": "Bom domínio do conceito."}'
+    )
+
+    result = QuestionResult.model_validate_json(payload)
+
+    assert result.label == "1"
+    assert result.key_source is KeySource.UPLOADED
+    assert result.score == 1.5
+    assert result.max_score == 2.0
+    assert result.steps[0].rationale == "Cálculo correto, unidade incorreta."
+    assert QuestionResult.model_validate_json(result.model_dump_json()) == result
+
+
+def test_question_result_defaults_derived_answer_to_none() -> None:
+    """EVAL-07: a result built without a derived answer keeps it None."""
+    result = QuestionResult(
+        label="2",
+        key_source=KeySource.AI_DERIVED,
+        score=0.0,
+        max_score=1.0,
+        steps=[],
+        feedback="Sem resposta.",
+    )
+
+    assert result.derived_answer is None
+
+
+def test_evaluation_result_round_trips_questions_and_totals() -> None:
+    """EVAL-03: the evaluation aggregate carries every result and the totals."""
+    payload = (
+        '{"questions": [{"label": "1", "key_source": "ai_derived", '
+        '"derived_answer": "A = 4 cm²", "score": 1.0, "max_score": 2.0, '
+        '"steps": [], "feedback": "Parcialmente correto."}], '
+        '"total_score": 1.0, "total_max_score": 2.0}'
+    )
+
+    evaluation = EvaluationResult.model_validate_json(payload)
+
+    assert len(evaluation.questions) == 1
+    assert evaluation.questions[0].derived_answer == "A = 4 cm²"
+    assert evaluation.total_score == 1.0
+    assert evaluation.total_max_score == 2.0
+    assert EvaluationResult.model_validate_json(evaluation.model_dump_json()) == evaluation
+
+
+def test_question_grading_response_rejects_missing_steps() -> None:
+    """EVAL-03 edge: a grading response without steps is invalid."""
+    with pytest.raises(ValidationError):
+        QuestionGradingResponse.model_validate_json('{"feedback": "Sem etapas."}')

@@ -163,14 +163,14 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `StepFeedback(BaseModel)` defined with `step: int`, `title: str`, `maximum_points: float`, `awarded_points: float`, `rationale: str`
-- [ ] `QuestionGradingResponse(BaseModel)` defined with `steps: list[StepFeedback]`, `feedback: str`, `derived_answer: str | None = None` (defaults `None`)
-- [ ] `QuestionResult(BaseModel)` defined with `label: str`, `key_source: KeySource`, `derived_answer: str | None = None`, `score: float`, `max_score: float`, `steps: list[StepFeedback]`, `feedback: str`
-- [ ] `EvaluationResult(BaseModel)` defined with `questions: list[QuestionResult]`, `total_score: float`, `total_max_score: float`
-- [ ] `QuestionGradingResponse.model_validate_json(...)` parses `{"steps": [{"step": 1, "title": "...", "maximum_points": 2.0, "awarded_points": 1.5, "rationale": "..."}], "feedback": "...", "derived_answer": null}`; `QuestionResult` and `EvaluationResult` likewise parse the full spec shapes
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `StepFeedback` exposes its five fields; `QuestionGradingResponse` round-trips the spec JSON shape; `QuestionGradingResponse.derived_answer` defaults to `None`; `QuestionResult` round-trips the full shape; `QuestionResult.derived_answer` defaults to `None`; `EvaluationResult` round-trips `questions` + totals; a `QuestionGradingResponse` missing `steps` raises a Pydantic `ValidationError` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `StepFeedback(BaseModel)` defined with `step: int`, `title: str`, `maximum_points: float`, `awarded_points: float`, `rationale: str`
+- [x] `QuestionGradingResponse(BaseModel)` defined with `steps: list[StepFeedback]`, `feedback: str`, `derived_answer: str | None = None` (defaults `None`)
+- [x] `QuestionResult(BaseModel)` defined with `label: str`, `key_source: KeySource`, `derived_answer: str | None = None`, `score: float`, `max_score: float`, `steps: list[StepFeedback]`, `feedback: str`
+- [x] `EvaluationResult(BaseModel)` defined with `questions: list[QuestionResult]`, `total_score: float`, `total_max_score: float`
+- [x] `QuestionGradingResponse.model_validate_json(...)` parses `{"steps": [{"step": 1, "title": "...", "maximum_points": 2.0, "awarded_points": 1.5, "rationale": "..."}], "feedback": "...", "derived_answer": null}`; `QuestionResult` and `EvaluationResult` likewise parse the full spec shapes
+- [x] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `StepFeedback` exposes its five fields; `QuestionGradingResponse` round-trips the spec JSON shape; `QuestionGradingResponse.derived_answer` defaults to `None`; `QuestionResult` round-trips the full shape; `QuestionResult.derived_answer` defaults to `None`; `EvaluationResult` round-trips `questions` + totals; a `QuestionGradingResponse` missing `steps` raises a Pydantic `ValidationError` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

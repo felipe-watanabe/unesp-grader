@@ -56,3 +56,41 @@ class QuestionInput(BaseModel):
         if self.max_score <= 0:
             raise ValueError("A pontuação máxima da questão deve ser maior que zero.")
         return self
+
+
+class StepFeedback(BaseModel):
+    """One grading step with its maximum and awarded points."""
+
+    step: int
+    title: str
+    maximum_points: float
+    awarded_points: float
+    rationale: str
+
+
+class QuestionGradingResponse(BaseModel):
+    """The model's graded response for one question."""
+
+    steps: list[StepFeedback]
+    feedback: str
+    derived_answer: str | None = None
+
+
+class QuestionResult(BaseModel):
+    """The caller-facing result for one graded question."""
+
+    label: str
+    key_source: KeySource
+    derived_answer: str | None = None
+    score: float
+    max_score: float
+    steps: list[StepFeedback]
+    feedback: str
+
+
+class EvaluationResult(BaseModel):
+    """The per-question results plus the evaluation totals."""
+
+    questions: list[QuestionResult]
+    total_score: float
+    total_max_score: float
