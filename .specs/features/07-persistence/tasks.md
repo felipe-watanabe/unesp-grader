@@ -459,8 +459,8 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 44 (total authored across dev tasks: 5 unit + 39 integration); every skip justified
+- [x] `pytest -q && ruff check . && ruff format --check .` exits 0
+- [x] Executed count = 44 (total authored across dev tasks: 5 unit + 39 integration); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
