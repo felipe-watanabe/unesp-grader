@@ -57,7 +57,7 @@ Exam answers and answer keys arrive as photos, scans, or PDFs, in arbitrary orie
 1. WHEN given a PDF document THEN the system SHALL rasterize each page into a separate image.
 2. WHEN a PDF is rasterized THEN the system SHALL apply the same orientation, resize, and contrast normalization to each page image.
 3. The system SHALL return the page images as Base64 data URLs in page order.
-4. WHEN a PDF page exceeds a maximum rasterization dimension or pixel count THEN the system SHALL reject the document with a clear error, without rasterizing the oversized page.
+4. WHEN a PDF page exceeds a maximum rasterization dimension (8000 px on any side) or pixel count (40,000,000 px total) THEN the system SHALL reject the document with a clear error, without rasterizing the oversized page.
 
 **Independent Test**: Feed a multi-page PDF; confirm one image per page, normalized and in order.
 

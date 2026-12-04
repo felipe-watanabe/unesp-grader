@@ -101,6 +101,21 @@ def test_page_exceeding_rasterization_cap_is_rejected_before_rasterizing(
     assert rasterized == []
 
 
+def test_page_at_dimension_cap_is_accepted() -> None:
+    """VIS-08: a page whose pixel dimension equals the 8000 px cap is rasterized."""
+    # 2880 pt at 200 dpi == exactly 8000 px; the short edge stays under the pixel cap.
+    pages = rasterize_pdf(_pdf_bytes([(2880, 100)]))
+
+    assert len(pages) == 1
+    assert max(pages[0].size) == 8000
+
+
+def test_page_one_point_over_dimension_cap_is_rejected() -> None:
+    """VIS-08: a page just over the 8000 px cap is rejected before rasterization."""
+    with pytest.raises(PdfRasterizationError, match=r"limite"):
+        rasterize_pdf(_pdf_bytes([(2881, 100)]))
+
+
 def test_two_page_pdf_preserves_page_order() -> None:
     """VIS-07: page 1's red marker lands in the first result; page 2 is blue."""
     results = pdf_to_data_urls(_filled_pdf_bytes([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]), dpi=100)
