@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from src.core.config import Settings, get_settings
+from src.gateway.client import GatewayClient
 
 RASURA_MARKER = "[RASURA]"
 ILEGIVEL_MARKER = "[ILEGÍVEL]"
@@ -134,4 +135,41 @@ def compute_total_linhas_validas(linhas: list[TranscriptionLine]) -> int:
         if not _is_blank(line.texto)
         and not _is_fully_rasurada(line.texto)
         and not _is_fully_ilegivel(line.texto)
+    )
+
+
+async def transcribe(
+    enhanced_data_urls: list[str],
+    *,
+    client: GatewayClient,
+    settings: Settings | None = None,
+    supports_structured_outputs: bool = False,
+) -> Transcription:
+    """Transcribe one or more enhanced page images, in order.
+
+    Each page is a separate completion; lines are merged in page order with
+    continuous 1-based numbering. ``total_linhas_validas`` is recomputed from the
+    merged lines instead of trusting the model's own count.
+    """
+    model = resolve_ocr_model(settings)
+    merged: list[TranscriptionLine] = []
+    observacoes_visuais: list[str] = []
+
+    for enhanced_data_url in enhanced_data_urls:
+        page = await client.complete(
+            build_messages(enhanced_data_url),
+            model=model,
+            response_model=Transcription,
+            supports_structured_outputs=supports_structured_outputs,
+        )
+        merged.extend(
+            TranscriptionLine(numero=len(merged) + 1, texto=line.texto)
+            for line in page.linhas
+        )
+        observacoes_visuais.extend(page.observacoes_visuais)
+
+    return Transcription(
+        linhas=merged,
+        total_linhas_validas=compute_total_linhas_validas(merged),
+        observacoes_visuais=observacoes_visuais,
     )

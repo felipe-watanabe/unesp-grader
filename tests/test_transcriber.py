@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from typing import cast
+from unittest.mock import AsyncMock
+
 import pytest
 from pydantic import ValidationError
 
 from src.core.config import Settings
+from src.gateway.client import GatewayClient
 from src.pipeline.transcriber import (
     FIGURA_MARKER,
     ILEGIVEL_MARKER,
@@ -17,6 +22,7 @@ from src.pipeline.transcriber import (
     build_messages,
     compute_total_linhas_validas,
     resolve_ocr_model,
+    transcribe,
 )
 
 
@@ -258,3 +264,120 @@ def test_total_of_mixed_list_matches_the_valid_lines() -> None:
     )
 
     assert compute_total_linhas_validas(linhas) == 2
+
+
+def _gateway(*pages: Transcription) -> tuple[GatewayClient, AsyncMock]:
+    """Build a fake gateway whose ``complete`` yields the supplied pages in order."""
+    complete = AsyncMock(side_effect=list(pages))
+    client = cast(GatewayClient, SimpleNamespace(complete=complete))
+    return client, complete
+
+
+async def test_transcribe_single_page_uses_resolved_model_and_response_model() -> None:
+    """TRSC-01/TRSC-06: one page means one completion with the resolved model."""
+    settings = Settings(ocr_model="deepseek-flash", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=[TranscriptionLine(numero=1, texto="linha um")],
+        total_linhas_validas=1,
+        observacoes_visuais=["mancha no canto"],
+    )
+    client, complete = _gateway(page)
+
+    result = await transcribe([ENHANCED_DATA_URL], client=client, settings=settings)
+
+    complete.assert_awaited_once_with(
+        build_messages(ENHANCED_DATA_URL),
+        model="deepseek-flash",
+        response_model=Transcription,
+        supports_structured_outputs=False,
+    )
+    assert result.linhas == [TranscriptionLine(numero=1, texto="linha um")]
+    assert result.total_linhas_validas == 1
+    assert result.observacoes_visuais == ["mancha no canto"]
+
+
+async def test_transcribe_two_pages_keeps_order_and_continuous_numbering() -> None:
+    """Multi-page edge: pages are called in order and lines are renumbered continuously."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    first = Transcription(
+        linhas=_lines("primeira", "segunda"),
+        total_linhas_validas=2,
+    )
+    second = Transcription(
+        linhas=_lines("terceira"),
+        total_linhas_validas=1,
+    )
+    client, complete = _gateway(first, second)
+
+    result = await transcribe(
+        ["data:image/png;base64,p1", "data:image/png;base64,p2"],
+        client=client,
+        settings=settings,
+    )
+
+    assert complete.await_count == 2
+    urls = [
+        call.args[0][1]["content"][0]["image_url"]["url"]
+        for call in complete.await_args_list
+    ]
+    assert urls == ["data:image/png;base64,p1", "data:image/png;base64,p2"]
+    assert [line.numero for line in result.linhas] == [1, 2, 3]
+    assert [line.texto for line in result.linhas] == ["primeira", "segunda", "terceira"]
+
+
+async def test_transcribe_overrides_the_model_total_with_the_local_count() -> None:
+    """TRSC-05: the model's ``total_linhas_validas`` is ignored and recomputed."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=_lines("linha válida", "[RASURA]"),
+        total_linhas_validas=99,
+    )
+    client, _ = _gateway(page)
+
+    result = await transcribe([ENHANCED_DATA_URL], client=client, settings=settings)
+
+    assert result.total_linhas_validas == 1
+
+
+async def test_transcribe_passes_verbatim_text_and_figure_markers_through() -> None:
+    """TRSC-02/TRSC-10: spelling errors and ``[FIGURA]`` markers are not corrected."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=_lines(
+            "resposta erada com errro",
+            "[FIGURA] gráfico da função",
+            "outra [ILEGÍVEL] linha",
+        ),
+        total_linhas_validas=3,
+    )
+    client, _ = _gateway(page)
+
+    result = await transcribe([ENHANCED_DATA_URL], client=client, settings=settings)
+
+    assert [line.texto for line in result.linhas] == [
+        "resposta erada com errro",
+        "[FIGURA] gráfico da função",
+        "outra [ILEGÍVEL] linha",
+    ]
+    assert result.total_linhas_validas == 3
+
+
+async def test_transcribe_forwards_the_structured_outputs_flag() -> None:
+    """Structured-outputs capability is forwarded to the gateway call."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=_lines("linha um"),
+        total_linhas_validas=1,
+    )
+    client, complete = _gateway(page)
+
+    await transcribe(
+        [ENHANCED_DATA_URL],
+        client=client,
+        settings=settings,
+        supports_structured_outputs=True,
+    )
+
+    call = complete.await_args
+    assert call is not None
+    assert call.kwargs["supports_structured_outputs"] is True

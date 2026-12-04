@@ -360,14 +360,14 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `async transcribe(enhanced_data_urls: list[str], *, client: GatewayClient, settings: Settings | None = None, supports_structured_outputs: bool = False) -> Transcription` is defined
-- [ ] For each page (in order) it builds messages via `build_messages` and calls `client.complete(messages, model=<resolved>, response_model=Transcription, supports_structured_outputs=<flag>)`
-- [ ] Multi-page `linhas` are merged in page order and renumbered continuously (page 2 lines start at `N1 + 1`); a single page keeps 1-based numbering
-- [ ] `total_linhas_validas` is recomputed via `compute_total_linhas_validas` over the merged `linhas` (the model's own value is ignored)
-- [ ] `linhas` contents are returned verbatim (no auto-correction, `[FIGURA]` markers included) and `observacoes_visuais` are passed through
-- [ ] Unit tests written (in `tests/test_transcriber.py`, mocking `GatewayClient.complete` with `AsyncMock`): 5 test cases — single page → one `complete()` call with the resolved model + `response_model=Transcription`, result returned; two pages → two calls in order and continuous numbering (page 2 starts at `N1+1`); `total_linhas_validas` recomputed locally (a wrong model value is overridden); a deliberate spelling error in the model's `texto` is passed through unchanged; `supports_structured_outputs` is forwarded to `complete()` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `async transcribe(enhanced_data_urls: list[str], *, client: GatewayClient, settings: Settings | None = None, supports_structured_outputs: bool = False) -> Transcription` is defined
+- [x] For each page (in order) it builds messages via `build_messages` and calls `client.complete(messages, model=<resolved>, response_model=Transcription, supports_structured_outputs=<flag>)`
+- [x] Multi-page `linhas` are merged in page order and renumbered continuously (page 2 lines start at `N1 + 1`); a single page keeps 1-based numbering
+- [x] `total_linhas_validas` is recomputed via `compute_total_linhas_validas` over the merged `linhas` (the model's own value is ignored)
+- [x] `linhas` contents are returned verbatim (no auto-correction, `[FIGURA]` markers included) and `observacoes_visuais` are passed through
+- [x] Unit tests written (in `tests/test_transcriber.py`, mocking `GatewayClient.complete` with `AsyncMock`): 5 test cases — single page → one `complete()` call with the resolved model + `response_model=Transcription`, result returned; two pages → two calls in order and continuous numbering (page 2 starts at `N1+1`); `total_linhas_validas` recomputed locally (a wrong model value is overridden); a deliberate spelling error in the model's `texto` is passed through unchanged; `supports_structured_outputs` is forwarded to `complete()` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
