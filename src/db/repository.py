@@ -6,13 +6,18 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import aiosqlite
 import platformdirs
 
 from src.pipeline.transcriber import Transcription
+
+if TYPE_CHECKING:
+    from src.db.storage import StoredFile
 
 # The single writer for the process: every write method acquires this lock so
 # concurrent tasks never interleave a multi-statement write.
@@ -127,6 +132,29 @@ def get_uploads_dir() -> Path:
     return get_data_dir() / "uploads"
 
 
+_VALID_DOCUMENT_KINDS = frozenset({"response", "statement", "answer_key"})
+
+
+@dataclass(frozen=True)
+class FileRecord:
+    """One stored file belonging to a document."""
+
+    id: int
+    position: int
+    storage_path: str
+    sha256: str
+    original_filename: str
+
+
+@dataclass(frozen=True)
+class DocumentRecord:
+    """A logical document composed of one or more ordered files."""
+
+    id: int
+    kind: str
+    files: tuple[FileRecord, ...]
+
+
 class Repository:
     """Owns one ``aiosqlite`` connection to the persistence database."""
 
@@ -204,6 +232,75 @@ class Repository:
                 (cache_key, payload, created_at),
             )
             await conn.commit()
+
+    async def save_document(self, *, kind: str, files: list[StoredFile]) -> int:
+        """Store a logical document and its ordered files, returning its id."""
+        if kind not in _VALID_DOCUMENT_KINDS:
+            raise ValueError(f"Tipo de documento inválido: {kind!r}.")
+        conn = self._connection()
+        created_at = datetime.now(UTC).isoformat()
+        async with self._write_lock:
+            try:
+                cursor = await conn.execute(
+                    "INSERT INTO documents (kind, created_at) VALUES (?, ?)",
+                    (kind, created_at),
+                )
+                document_id = cursor.lastrowid
+                assert document_id is not None
+                await conn.executemany(
+                    """
+                    INSERT INTO document_files
+                        (document_id, position, storage_path, sha256, original_filename)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            document_id,
+                            position,
+                            stored.storage_path,
+                            stored.sha256,
+                            stored.original_filename,
+                        )
+                        for position, stored in enumerate(files)
+                    ],
+                )
+                await conn.commit()
+            except BaseException:
+                await conn.rollback()
+                raise
+        return document_id
+
+    async def get_document(self, document_id: int) -> DocumentRecord | None:
+        """Return the document with its files ordered by position, or ``None``."""
+        conn = self._connection()
+        async with conn.execute(
+            "SELECT id, kind FROM documents WHERE id = ?",
+            (document_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            return None
+        async with conn.execute(
+            """
+            SELECT id, position, storage_path, sha256, original_filename
+            FROM document_files
+            WHERE document_id = ?
+            ORDER BY position, id
+            """,
+            (document_id,),
+        ) as cursor:
+            file_rows = await cursor.fetchall()
+        files = tuple(
+            FileRecord(
+                id=int(file_row[0]),
+                position=int(file_row[1]),
+                storage_path=str(file_row[2]),
+                sha256=str(file_row[3]),
+                original_filename=str(file_row[4]),
+            )
+            for file_row in file_rows
+        )
+        return DocumentRecord(id=int(row[0]), kind=str(row[1]), files=files)
 
 
 @asynccontextmanager

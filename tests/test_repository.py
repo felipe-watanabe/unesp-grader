@@ -11,6 +11,8 @@ import pytest
 
 from src.db.repository import (
     SCHEMA_VERSION,
+    DocumentRecord,
+    FileRecord,
     Repository,
     SchemaVersionError,
     get_data_dir,
@@ -18,6 +20,7 @@ from src.db.repository import (
     get_uploads_dir,
     open_repository,
 )
+from src.db.storage import StoredFile
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 pytestmark = pytest.mark.integration
@@ -196,3 +199,109 @@ async def test_empty_transcription_round_trips(tmp_path: Path) -> None:
     assert cached is not None
     assert cached.linhas == []
     assert cached.observacoes_visuais == []
+
+
+def _stored_file(original_filename: str, sha256: str) -> StoredFile:
+    return StoredFile(
+        storage_path=f"/tmp/uploads/{sha256}.bin",
+        sha256=sha256,
+        original_filename=original_filename,
+    )
+
+
+async def test_save_document_inserts_two_files_in_position_order(tmp_path: Path) -> None:
+    """PERS-04: a document groups its files in list order."""
+    db_path = tmp_path / "db.sqlite"
+    first = _stored_file("pagina-1.png", "a" * 64)
+    second = _stored_file("pagina-2.png", "b" * 64)
+
+    async with open_repository(db_path) as repository:
+        document_id = await repository.save_document(kind="response", files=[first, second])
+        assert isinstance(document_id, int)
+        with pytest.raises(ValueError):
+            await repository.save_document(kind="unknown", files=[])
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT position, storage_path
+            FROM document_files
+            WHERE document_id = ?
+            ORDER BY position
+            """,
+            (document_id,),
+        ) as cursor:
+            rows = await cursor.fetchall()
+
+    assert [int(row[0]) for row in rows] == [0, 1]
+    assert [str(row[1]) for row in rows] == [first.storage_path, second.storage_path]
+
+
+async def test_get_document_returns_stored_document_with_ordered_files(tmp_path: Path) -> None:
+    """PERS-04: the stored document comes back with its ordered file references."""
+    first = _stored_file("pagina-1.png", "a" * 64)
+    second = _stored_file("pagina-2.png", "b" * 64)
+
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        document_id = await repository.save_document(kind="answer_key", files=[first, second])
+        document = await repository.get_document(document_id)
+
+    assert isinstance(document, DocumentRecord)
+    assert document is not None
+    assert document.id == document_id
+    assert document.kind == "answer_key"
+    assert isinstance(document.files, tuple)
+    assert len(document.files) == 2
+    assert isinstance(document.files[0], FileRecord)
+    assert [file.position for file in document.files] == [0, 1]
+    assert document.files[0].storage_path == first.storage_path
+    assert document.files[1].storage_path == second.storage_path
+    assert document.files[0].sha256 == first.sha256
+    assert document.files[1].sha256 == second.sha256
+    assert document.files[0].original_filename == "pagina-1.png"
+    assert document.files[1].original_filename == "pagina-2.png"
+
+
+async def test_stored_sha256_values_are_64_hex_chars(tmp_path: Path) -> None:
+    """PERS-04: every stored file records a full SHA-256 hex digest."""
+    first = _stored_file("pagina-1.png", "a" * 64)
+    second = _stored_file("pagina-2.png", "b" * 64)
+
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        document_id = await repository.save_document(kind="statement", files=[first, second])
+        document = await repository.get_document(document_id)
+
+    assert document is not None
+    assert len(document.files) == 2
+    for file in document.files:
+        assert len(file.sha256) == 64
+        assert all(char in "0123456789abcdef" for char in file.sha256)
+
+
+async def test_document_tables_have_no_bytes_column(tmp_path: Path) -> None:
+    """PERS-04: the DB stores references and checksums only, never document bytes."""
+    db_path = tmp_path / "db.sqlite"
+    stored = _stored_file("pagina-1.png", "a" * 64)
+
+    async with open_repository(db_path) as repository:
+        await repository.save_document(kind="response", files=[stored])
+
+    async with aiosqlite.connect(db_path) as conn:
+        column_sets: dict[str, set[str]] = {}
+        for table in ("documents", "document_files"):
+            async with conn.execute(f"PRAGMA table_info({table})") as cursor:
+                column_sets[table] = {str(row[1]) for row in await cursor.fetchall()}
+
+    assert column_sets["documents"] == {"id", "kind", "created_at"}
+    assert column_sets["document_files"] == {
+        "id",
+        "document_id",
+        "position",
+        "storage_path",
+        "sha256",
+        "original_filename",
+    }
+    assert "blob" not in column_sets["documents"]
+    assert "blob" not in column_sets["document_files"]
+    assert "bytes" not in column_sets["documents"]
+    assert "bytes" not in column_sets["document_files"]

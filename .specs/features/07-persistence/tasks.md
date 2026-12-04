@@ -305,14 +305,14 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `@dataclass(frozen=True) FileRecord` defined with `id: int`, `position: int`, `storage_path: str`, `sha256: str`, `original_filename: str`
-- [ ] `@dataclass(frozen=True) DocumentRecord` defined with `id: int`, `kind: str`, `files: tuple[FileRecord, ...]`
-- [ ] `async save_document(*, kind: str, files: list[StoredFile]) -> int` validates `kind` (`response|statement|answer_key`), inserts a `documents` row, inserts one `document_files` row per file (`position` = list order), and returns the new document id
-- [ ] `async get_document(document_id: int) -> DocumentRecord | None` returns the recorded document with its files ordered by `position` (or `None`)
-- [ ] The `documents`/`document_files` tables hold only reference/checksum columns — no document bytes are stored
-- [ ] Integration tests written (in `tests/test_repository.py`): 4 test cases — `save_document` with two files returns an id and inserts two `document_files` rows in position order; `get_document(id)` returns the stored document with ordered files (path/sha256/filename/position); the stored `sha256` values are 64 hex chars; the tables have no bytes/blob column — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `@dataclass(frozen=True) FileRecord` defined with `id: int`, `position: int`, `storage_path: str`, `sha256: str`, `original_filename: str`
+- [x] `@dataclass(frozen=True) DocumentRecord` defined with `id: int`, `kind: str`, `files: tuple[FileRecord, ...]`
+- [x] `async save_document(*, kind: str, files: list[StoredFile]) -> int` validates `kind` (`response|statement|answer_key`), inserts a `documents` row, inserts one `document_files` row per file (`position` = list order), and returns the new document id
+- [x] `async get_document(document_id: int) -> DocumentRecord | None` returns the recorded document with its files ordered by `position` (or `None`)
+- [x] The `documents`/`document_files` tables hold only reference/checksum columns — no document bytes are stored
+- [x] Integration tests written (in `tests/test_repository.py`): 4 test cases — `save_document` with two files returns an id and inserts two `document_files` rows in position order; `get_document(id)` returns the stored document with ordered files (path/sha256/filename/position); the stored `sha256` values are 64 hex chars; the tables have no bytes/blob column — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build
