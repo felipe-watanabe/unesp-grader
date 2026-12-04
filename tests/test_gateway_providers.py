@@ -82,10 +82,7 @@ def test_openrouter_honors_base_url_override() -> None:
         gateway_base_url="https://proxy.example.com/v1",
     )
 
-    assert (
-        resolve_base_url(GatewayProvider.OPENROUTER, settings)
-        == "https://proxy.example.com/v1"
-    )
+    assert resolve_base_url(GatewayProvider.OPENROUTER, settings) == "https://proxy.example.com/v1"
 
 
 def test_cloudflare_builds_compat_url() -> None:

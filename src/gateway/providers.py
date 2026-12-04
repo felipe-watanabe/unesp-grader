@@ -18,7 +18,7 @@ OPENROUTER_REFERER = "http://localhost:8501"
 OPENROUTER_TITLE = "unesp-grader"
 
 
-class GatewayProvider(str, Enum):
+class GatewayProvider(str, Enum):  # noqa: UP042 - explicit str+Enum base per spec
     """The four supported managed-gateway kinds."""
 
     OPENROUTER = "openrouter"
