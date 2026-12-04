@@ -118,14 +118,14 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `src/export/__init__.py` empty package marker exists
-- [ ] `LGPD_NOTE` module constant is a short pt-BR string (no English) covering data retention and anonymization (e.g. advising the grader to store the report securely and anonymize personal data before sharing)
-- [ ] `REPORT_TITLE` (pt-BR) and section-title constants for the question statement, response, score, step-by-step correction, feedback, and derived-answer sections are defined as non-empty pt-BR strings
-- [ ] Key-source human-label constants (`UPLOADED` / `AI_DERIVED`) are defined as non-empty pt-BR strings
-- [ ] `SAFE_GLYPH = "?"` module constant defined (ASCII, encodable in the core font)
-- [ ] Unit tests written (in `tests/test_report.py`): 6 test cases — `src.export.report` imports cleanly; `LGPD_NOTE` is non-empty, pt-BR, and references retention/anonymization; `REPORT_TITLE` is non-empty and pt-BR; every section-heading constant is non-empty and pt-BR; `SAFE_GLYPH == "?"`; the key-source human labels are non-empty and pt-BR — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `src/export/__init__.py` empty package marker exists
+- [x] `LGPD_NOTE` module constant is a short pt-BR string (no English) covering data retention and anonymization (e.g. advising the grader to store the report securely and anonymize personal data before sharing)
+- [x] `REPORT_TITLE` (pt-BR) and section-title constants for the question statement, response, score, step-by-step correction, feedback, and derived-answer sections are defined as non-empty pt-BR strings
+- [x] Key-source human-label constants (`UPLOADED` / `AI_DERIVED`) are defined as non-empty pt-BR strings
+- [x] `SAFE_GLYPH = "?"` module constant defined (ASCII, encodable in the core font)
+- [x] Unit tests written (in `tests/test_report.py`): 6 test cases — `src.export.report` imports cleanly; `LGPD_NOTE` is non-empty, pt-BR, and references retention/anonymization; `REPORT_TITLE` is non-empty and pt-BR; every section-heading constant is non-empty and pt-BR; `SAFE_GLYPH == "?"`; the key-source human labels are non-empty and pt-BR — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
