@@ -136,12 +136,12 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `QuestionInput(BaseModel)` defined with `label: str`, `statement: str`, `response_section: str`, `answer_key_section: str | None = None`, and `max_score: float`
-- [ ] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `max_score <= 0`
-- [ ] `answer_key_section` defaults to `None` when omitted
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 6 test cases — valid `QuestionInput` with all five fields; `max_score` positive accepted; `max_score == 0` → `ValidationError`; missing `max_score` → `ValidationError`; `answer_key_section` omitted → defaults `None`; JSON round-trip via `model_validate_json` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `QuestionInput(BaseModel)` defined with `label: str`, `statement: str`, `response_section: str`, `answer_key_section: str | None = None`, and `max_score: float`
+- [x] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `max_score <= 0`
+- [x] `answer_key_section` defaults to `None` when omitted
+- [x] Unit tests written (in `tests/test_evaluator.py`): 6 test cases — valid `QuestionInput` with all five fields; `max_score` positive accepted; `max_score == 0` → `ValidationError`; missing `max_score` → `ValidationError`; `answer_key_section` omitted → defaults `None`; JSON round-trip via `model_validate_json` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

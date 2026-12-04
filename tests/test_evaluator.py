@@ -9,6 +9,7 @@ from src.pipeline.evaluator import (
     EnunciadoInput,
     EnunciadoSource,
     KeySource,
+    QuestionInput,
 )
 
 
@@ -60,3 +61,83 @@ def test_enunciado_input_file_mode_rejects_missing_images() -> None:
     """EVAL-09 edge: a file enunciado with no images is rejected."""
     with pytest.raises(ValidationError):
         EnunciadoInput(source=EnunciadoSource.FILE)
+
+
+def test_question_input_accepts_all_fields() -> None:
+    """EVAL-01: a confirmed question carries its label, statement, sections, and score."""
+    question = QuestionInput(
+        label="1",
+        statement="Calcule a área do círculo.",
+        response_section="A = πr² = 12,56 cm²",
+        answer_key_section="A = πr², com π ≈ 3,14.",
+        max_score=2.0,
+    )
+
+    assert question.label == "1"
+    assert question.statement == "Calcule a área do círculo."
+    assert question.response_section == "A = πr² = 12,56 cm²"
+    assert question.answer_key_section == "A = πr², com π ≈ 3,14."
+    assert question.max_score == 2.0
+
+
+def test_question_input_accepts_positive_max_score() -> None:
+    """EVAL-01: any positive point value is a valid max_score."""
+    question = QuestionInput(
+        label="2",
+        statement="Enuncie a lei de Ohm.",
+        response_section="U = R · i",
+        max_score=0.5,
+    )
+
+    assert question.max_score == 0.5
+
+
+def test_question_input_rejects_zero_max_score() -> None:
+    """EVAL-01 edge: a question worth zero points is rejected."""
+    with pytest.raises(ValidationError):
+        QuestionInput(
+            label="3",
+            statement="Explique a entropia.",
+            response_section="A desordem aumenta.",
+            max_score=0.0,
+        )
+
+
+def test_question_input_rejects_missing_max_score() -> None:
+    """EVAL-01 edge: a confirmed question without max_score is rejected."""
+    with pytest.raises(ValidationError):
+        QuestionInput.model_validate(
+            {
+                "label": "4",
+                "statement": "Defina inércia.",
+                "response_section": "Tendência de manter o movimento.",
+            }
+        )
+
+
+def test_question_input_defaults_answer_key_section_to_none() -> None:
+    """EVAL-07: a question without an uploaded key section flags the AI-derived path."""
+    question = QuestionInput(
+        label="5",
+        statement="Cite uma unidade de potência.",
+        response_section="Watt.",
+        max_score=1.0,
+    )
+
+    assert question.answer_key_section is None
+
+
+def test_question_input_round_trips_json() -> None:
+    """EVAL-01: the per-question input parses and round-trips its JSON shape."""
+    payload = (
+        '{"label": "1a", "statement": "Determine a velocidade média.", '
+        '"response_section": "v = 20 m/s", '
+        '"answer_key_section": "v = Δs/Δt", "max_score": 3.0}'
+    )
+
+    question = QuestionInput.model_validate_json(payload)
+
+    assert question.label == "1a"
+    assert question.answer_key_section == "v = Δs/Δt"
+    assert question.max_score == 3.0
+    assert QuestionInput.model_validate_json(question.model_dump_json()) == question

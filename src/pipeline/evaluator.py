@@ -40,3 +40,19 @@ class EnunciadoInput(BaseModel):
         if self.source is EnunciadoSource.FILE and not self.image_data_urls:
             raise ValueError("O enunciado em arquivo exige ao menos uma imagem.")
         return self
+
+
+class QuestionInput(BaseModel):
+    """One confirmed question to grade against its matched sections."""
+
+    label: str
+    statement: str
+    response_section: str
+    answer_key_section: str | None = None
+    max_score: float
+
+    @model_validator(mode="after")
+    def _validate_max_score(self) -> Self:
+        if self.max_score <= 0:
+            raise ValueError("A pontuação máxima da questão deve ser maior que zero.")
+        return self
