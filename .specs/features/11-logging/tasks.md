@@ -331,9 +331,9 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `uv run pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the sum of unit tests authored (38 new + 333 baseline), no deletions or skips
-- [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
+- [x] `uv run pytest -q -m "not integration"` exits 0
+- [x] Executed count matches the sum of unit tests authored (38 new + 333 baseline), no deletions or skips
+- [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
 **Gate**: test-unit
