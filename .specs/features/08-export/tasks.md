@@ -264,9 +264,9 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 33 unit tests authored (6 + 6 + 10 + 5 + 6), no deletions or skips
-- [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
+- [x] `pytest -q -m "not integration"` exits 0
+- [x] Executed count matches the 33 unit tests authored (6 + 6 + 10 + 5 + 6), no deletions or skips
+- [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
 **Gate**: test-unit
@@ -286,8 +286,8 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 33 (total authored across dev tasks); every skip justified
+- [x] `pytest -q && ruff check . && ruff format --check .` exits 0
+- [x] Executed count = 33 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
