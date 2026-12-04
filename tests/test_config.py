@@ -1,0 +1,112 @@
+"""Unit tests for the configuration model and cached loader."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from src.core import config
+from src.core.config import Settings
+
+CORE01_ENV_VARS = (
+    "GATEWAY_PROVIDER",
+    "GATEWAY_BASE_URL",
+    "GATEWAY_API_KEY",
+    "CF_ACCOUNT_ID",
+    "CF_GATEWAY_ID",
+    "OCR_MODEL",
+    "ESSAY_GRADER_MODEL",
+    "STEM_GRADER_MODEL",
+    "OCR_MODEL_FALLBACKS",
+)
+
+
+@pytest.fixture(autouse=True)
+def isolated_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Keep ambient variables and any real ``.env`` out of configuration tests."""
+    for name in CORE01_ENV_VARS:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+
+def test_settings_exposes_core01_fields() -> None:
+    """CORE-01: the eight configuration fields are exposed on the model."""
+    expected_fields = {
+        "gateway_provider",
+        "gateway_base_url",
+        "gateway_api_key",
+        "cf_account_id",
+        "cf_gateway_id",
+        "ocr_model",
+        "essay_grader_model",
+        "stem_grader_model",
+    }
+
+    settings = Settings()
+
+    assert expected_fields <= set(Settings.model_fields)
+    for field_name in expected_fields:
+        assert isinstance(getattr(settings, field_name), str)
+
+
+def test_defaults_populate_when_only_gateway_provider_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CORE-01: setting only the provider leaves the other fields at their defaults."""
+    monkeypatch.setenv("GATEWAY_PROVIDER", "deepseek")
+
+    settings = Settings()
+
+    assert settings.gateway_provider == "deepseek"
+    assert settings.gateway_base_url == ""
+    assert settings.ocr_model == ""
+    assert settings.essay_grader_model == ""
+    assert settings.stem_grader_model == ""
+
+
+def test_gateway_api_key_defaults_empty(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CORE-01/CORE-02: no secret is seeded when configuration is loaded."""
+    monkeypatch.setenv("GATEWAY_PROVIDER", "deepseek")
+
+    settings = Settings()
+
+    assert settings.gateway_api_key == ""
+
+
+def test_settings_loads_from_env_file(tmp_path: Path) -> None:
+    """CORE-01: values are read from a ``.env`` file in the working directory."""
+    (tmp_path / ".env").write_text(
+        "GATEWAY_PROVIDER=openrouter\n"
+        "OCR_MODEL=some-vision-model\n"
+        "OCR_MODEL_FALLBACKS=backup-model\n",
+        encoding="utf-8",
+    )
+
+    settings = Settings()
+
+    assert settings.gateway_provider == "openrouter"
+    assert settings.ocr_model == "some-vision-model"
+    assert settings.ocr_model_fallback_list == ["backup-model"]
+
+
+def test_get_settings_returns_cached_instance(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CORE-01: repeated calls share one settings instance."""
+    monkeypatch.setattr(config, "_settings", None)
+
+    first = config.get_settings()
+    second = config.get_settings()
+
+    assert first is second
+
+
+def test_ocr_model_fallbacks_parses_into_list() -> None:
+    """CORE-01: the comma-separated fallback chain trims and drops empty entries."""
+    settings = Settings(ocr_model_fallbacks=" deepseek-flash, ,openrouter-vision ,")
+    empty = Settings(ocr_model_fallbacks="")
+
+    assert settings.ocr_model_fallback_list == ["deepseek-flash", "openrouter-vision"]
+    assert empty.ocr_model_fallback_list == []

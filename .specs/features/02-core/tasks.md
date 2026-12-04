@@ -98,16 +98,16 @@ T4 -> T5
 
 **Done when**:
 
-- [ ] `src/core/__init__.py` package marker exists
-- [ ] `Settings(BaseSettings)` declares the eight CORE-01 fields: `gateway_provider`, `gateway_base_url`, `gateway_api_key`, `cf_account_id`, `cf_gateway_id`, `ocr_model`, `essay_grader_model`, `stem_grader_model`
-- [ ] `Settings` also declares the config-driven `ocr_model_fallbacks: str` field, defaulting to `""` (empty — comma-separated; overridable via env/`.env`)
-- [ ] Every CORE-01 field defaults to `""` (config-driven, never hardcoded); no non-empty default is seeded in code
-- [ ] `ocr_model_fallback_list` (property/helper) parses `ocr_model_fallbacks` into a `list[str]`, trimming whitespace and dropping empty entries
-- [ ] `model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")`
-- [ ] `get_settings()` returns a cached singleton (module-level `_settings`)
-- [ ] Unit tests written (in `tests/test_config.py`): 6 test cases — fields exposed; defaults populate when only `GATEWAY_PROVIDER` is set; `gateway_api_key` defaults empty (no secret seeded); loads from a temp `.env`; `get_settings()` returns a cached instance; `ocr_model_fallbacks` parses into a list — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `src/core/__init__.py` package marker exists
+- [x] `Settings(BaseSettings)` declares the eight CORE-01 fields: `gateway_provider`, `gateway_base_url`, `gateway_api_key`, `cf_account_id`, `cf_gateway_id`, `ocr_model`, `essay_grader_model`, `stem_grader_model`
+- [x] `Settings` also declares the config-driven `ocr_model_fallbacks: str` field, defaulting to `""` (empty — comma-separated; overridable via env/`.env`)
+- [x] Every CORE-01 field defaults to `""` (config-driven, never hardcoded); no non-empty default is seeded in code
+- [x] `ocr_model_fallback_list` (property/helper) parses `ocr_model_fallbacks` into a `list[str]`, trimming whitespace and dropping empty entries
+- [x] `model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")`
+- [x] `get_settings()` returns a cached singleton (module-level `_settings`)
+- [x] Unit tests written (in `tests/test_config.py`): 6 test cases — fields exposed; defaults populate when only `GATEWAY_PROVIDER` is set; `gateway_api_key` defaults empty (no secret seeded); loads from a temp `.env`; `get_settings()` returns a cached instance; `ocr_model_fallbacks` parses into a list — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
