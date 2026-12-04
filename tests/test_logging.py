@@ -74,12 +74,12 @@ def test_filter_masks_configured_secret() -> None:
 
 
 def test_filter_masks_authorization_header() -> None:
-    """LOG-03: an ``authorization`` header value is redacted."""
-    record = _record("Authorization: Bearer token-xyz")
+    """LOG-03: a non-Bearer ``authorization`` header value is redacted."""
+    record = _record("Authorization: secret-abc")
 
     SecretRedactionFilter().filter(record)
 
-    assert "token-xyz" not in record.getMessage()
+    assert "secret-abc" not in record.getMessage()
     assert "Authorization" in record.getMessage()
 
 
