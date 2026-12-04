@@ -81,3 +81,35 @@ def detect_questions(transcription: Transcription) -> list[Question]:
         questions.append(Question(label="", texto="\n".join(current_lines)))
 
     return questions
+
+
+def match_sections(
+    transcription: Transcription,
+    questions: list[Question],
+) -> dict[str, str]:
+    """Map each question label to its matching answer section.
+
+    A line beginning with one of the questions' labels starts a section; the
+    following lines are grouped into it until the next matching label. The section
+    text includes the label line plus its body. Questions with no matching section
+    are absent, and labels may appear in any order.
+    """
+    labels = {question.label for question in questions if question.label}
+    sections: dict[str, str] = {}
+    current_label: str | None = None
+    current_lines: list[str] = []
+
+    for line in transcription.linhas:
+        label = parse_enumeration(line.texto)
+        if label is not None and label in labels:
+            if current_label is not None:
+                sections[current_label] = "\n".join(current_lines)
+            current_label = label
+            current_lines = [line.texto]
+        elif current_label is not None:
+            current_lines.append(line.texto)
+
+    if current_label is not None:
+        sections[current_label] = "\n".join(current_lines)
+
+    return sections

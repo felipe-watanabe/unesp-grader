@@ -277,13 +277,13 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `match_sections(transcription: Transcription, questions: list[Question]) -> dict[str, str]` walks the transcription and, for each line that begins with one of the questions' labels (via `parse_enumeration`), starts a section; following lines group into that section until the next label
-- [ ] The returned dict maps each matched label to its concatenated section text
-- [ ] A question with no matching section is absent from the result
-- [ ] Sections whose labels appear in a different order than the `questions` list still map correctly by label
-- [ ] Unit tests written (in `tests/test_questions.py`, `Transcription` + `Question` built in-test): 5 test cases — response sections labeled `1)`/`2)` map to questions `"1"`/`"2"` with correct text; a section spanning multiple lines is grouped until the next label; sections in a different order than the questions still map by label; a question with no matching section is absent; alphanumeric labels (`1a`, `1b`) match correctly — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `match_sections(transcription: Transcription, questions: list[Question]) -> dict[str, str]` walks the transcription and, for each line that begins with one of the questions' labels (via `parse_enumeration`), starts a section; following lines group into that section until the next label
+- [x] The returned dict maps each matched label to its concatenated section text
+- [x] A question with no matching section is absent from the result
+- [x] Sections whose labels appear in a different order than the `questions` list still map correctly by label
+- [x] Unit tests written (in `tests/test_questions.py`, `Transcription` + `Question` built in-test): 5 test cases — response sections labeled `1)`/`2)` map to questions `"1"`/`"2"` with correct text; a section spanning multiple lines is grouped until the next label; sections in a different order than the questions still map by label; a question with no matching section is absent; alphanumeric labels (`1a`, `1b`) match correctly — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

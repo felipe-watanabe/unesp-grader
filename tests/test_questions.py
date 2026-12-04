@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
-from src.pipeline.questions import Question, detect_questions, parse_enumeration
+from src.pipeline.questions import (
+    Question,
+    detect_questions,
+    match_sections,
+    parse_enumeration,
+)
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 
@@ -156,3 +161,93 @@ def test_detect_questions_empty_transcription_returns_empty_list() -> None:
     transcription = Transcription(linhas=[], total_linhas_validas=0)
 
     assert detect_questions(transcription) == []
+
+
+def test_match_sections_maps_numeric_paren_labels() -> None:
+    """TRSC-09: response sections labeled ``1)``/``2)`` map to questions ``1``/``2``."""
+    transcription = _transcription(
+        "1) Primeira resposta.",
+        "2) Segunda resposta.",
+    )
+    questions = [
+        Question(label="1", texto="Pergunta 1"),
+        Question(label="2", texto="Pergunta 2"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {
+        "1": "1) Primeira resposta.",
+        "2": "2) Segunda resposta.",
+    }
+
+
+def test_match_sections_groups_multi_line_section() -> None:
+    """TRSC-09: a section spans lines until the next label."""
+    transcription = _transcription(
+        "1) Primeira resposta.",
+        "linha extra da resposta",
+        "outra linha extra",
+        "2) Segunda resposta.",
+    )
+    questions = [
+        Question(label="1", texto="Pergunta 1"),
+        Question(label="2", texto="Pergunta 2"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections["1"] == (
+        "1) Primeira resposta.\nlinha extra da resposta\noutra linha extra"
+    )
+    assert sections["2"] == "2) Segunda resposta."
+
+
+def test_match_sections_maps_out_of_order_labels_by_label() -> None:
+    """TRSC-09: sections in a different order than the questions still map by label."""
+    transcription = _transcription(
+        "2) Resposta da segunda.",
+        "1) Resposta da primeira.",
+    )
+    questions = [
+        Question(label="1", texto="Pergunta 1"),
+        Question(label="2", texto="Pergunta 2"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections["1"] == "1) Resposta da primeira."
+    assert sections["2"] == "2) Resposta da segunda."
+
+
+def test_match_sections_omits_question_without_section() -> None:
+    """TRSC-09: a question with no matching section is absent."""
+    transcription = _transcription("1) Resposta da primeira.")
+    questions = [
+        Question(label="1", texto="Pergunta 1"),
+        Question(label="2", texto="Pergunta 2"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {"1": "1) Resposta da primeira."}
+    assert "2" not in sections
+
+
+def test_match_sections_matches_alphanumeric_labels() -> None:
+    """TRSC-09: alphanumeric labels ``1a``/``1b`` match their sections."""
+    transcription = _transcription(
+        "1a Resposta do item a.",
+        "1b Resposta do item b.",
+    )
+    questions = [
+        Question(label="1a", texto="Item a"),
+        Question(label="1b", texto="Item b"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {
+        "1a": "1a Resposta do item a.",
+        "1b": "1b Resposta do item b.",
+    }
