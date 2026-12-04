@@ -234,14 +234,14 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `evaluate(request: EvaluationRequest) -> EvaluationResponse` issues `POST /evaluate` with `json=request.to_dict()`, then parses the response
-- [ ] The serialized body carries `response_document_id`, `statement_document_id`, `answer_key_document_id`, `response_transcription`, `answer_key_transcription`, and `questions` (each `{label, statement, max_score}`) — matching `09-api`'s `EvaluationRequest` field-for-field
-- [ ] Optional fields (`statement_document_id`, `answer_key_document_id`, `answer_key_transcription`) serialize to JSON `null` when `None`
-- [ ] The response parses into `EvaluationResponse` with a nested `EvaluationResult` (per-question `QuestionResult`s + totals); a `key_source="ai_derived"` result carries `derived_answer`
-- [ ] Raises `ApiError` (pt-BR) on non-2xx (e.g. a 400 for a missing/non-positive `max_score`)
-- [ ] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `evaluate` builds `POST /evaluate` with a JSON body equal to the envelope; a request with `statement_document_id=None`/`answer_key_document_id=None`/`answer_key_transcription=None` serializes those as `null`; a request with two `ConfirmedQuestion`s serializes a two-item `questions` array with `label`/`statement`/`max_score`; `evaluate` parses a nested `EvaluationResponse` (two `QuestionResult`s); an `ai_derived` result parses with a non-null `derived_answer`; a 4xx response raises `ApiError` with the backend `detail` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `evaluate(request: EvaluationRequest) -> EvaluationResponse` issues `POST /evaluate` with `json=request.to_dict()`, then parses the response
+- [x] The serialized body carries `response_document_id`, `statement_document_id`, `answer_key_document_id`, `response_transcription`, `answer_key_transcription`, and `questions` (each `{label, statement, max_score}`) — matching `09-api`'s `EvaluationRequest` field-for-field
+- [x] Optional fields (`statement_document_id`, `answer_key_document_id`, `answer_key_transcription`) serialize to JSON `null` when `None`
+- [x] The response parses into `EvaluationResponse` with a nested `EvaluationResult` (per-question `QuestionResult`s + totals); a `key_source="ai_derived"` result carries `derived_answer`
+- [x] Raises `ApiError` (pt-BR) on non-2xx (e.g. a 400 for a missing/non-positive `max_score`)
+- [x] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport`): 6 test cases — `evaluate` builds `POST /evaluate` with a JSON body equal to the envelope; a request with `statement_document_id=None`/`answer_key_document_id=None`/`answer_key_transcription=None` serializes those as `null`; a request with two `ConfirmedQuestion`s serializes a two-item `questions` array with `label`/`statement`/`max_score`; `evaluate` parses a nested `EvaluationResponse` (two `QuestionResult`s); an `ai_derived` result parses with a non-null `derived_answer`; a 4xx response raises `ApiError` with the backend `detail` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

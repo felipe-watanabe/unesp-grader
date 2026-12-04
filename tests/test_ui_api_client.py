@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -13,7 +15,7 @@ from src.ui.api_client import (
     ApiError,
     filter_empty_lines,
 )
-from src.ui.models import Line
+from src.ui.models import ConfirmedQuestion, EvaluationRequest, Line, Transcription
 
 HEALTH_PAYLOAD = {
     "status": "ok",
@@ -358,4 +360,239 @@ def test_transcribe_4xx_raises_api_error_with_detail() -> None:
         )
 
     assert excinfo.value.message == "Documento inválido ou ilegível."
+    client.close()
+
+
+def _transcription(numero: int = 1, texto: str = "resposta") -> Transcription:
+    return Transcription(
+        linhas=[Line(numero=numero, texto=texto)],
+        total_linhas_validas=1,
+        observacoes_visuais=[],
+    )
+
+
+def _evaluation_request(*, with_optional: bool = True) -> EvaluationRequest:
+    return EvaluationRequest(
+        response_document_id=1,
+        statement_document_id=2 if with_optional else None,
+        answer_key_document_id=3 if with_optional else None,
+        response_transcription=_transcription(),
+        answer_key_transcription=_transcription(1, "gabarito") if with_optional else None,
+        questions=[ConfirmedQuestion(label="1", statement="Enunciado.", max_score=4.0)],
+    )
+
+
+def _question_result(
+    label: str,
+    *,
+    key_source: str = "uploaded",
+    derived_answer: str | None = None,
+    score: float = 1.0,
+    max_score: float = 2.0,
+) -> dict:
+    return {
+        "label": label,
+        "key_source": key_source,
+        "derived_answer": derived_answer,
+        "score": score,
+        "max_score": max_score,
+        "steps": [
+            {
+                "step": 1,
+                "title": "Etapa",
+                "maximum_points": max_score,
+                "awarded_points": score,
+                "rationale": "Justificativa.",
+            }
+        ],
+        "feedback": "Feedback.",
+    }
+
+
+def test_evaluate_builds_post_with_json_body_equal_to_envelope() -> None:
+    """UI-04: the evaluate body is the request envelope, sent as JSON."""
+    seen: list[httpx.Request] = []
+    request = _evaluation_request()
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        seen.append(http_request)
+        return httpx.Response(
+            200,
+            json={
+                "record_id": 7,
+                "result": {
+                    "questions": [_question_result("1")],
+                    "total_score": 1.0,
+                    "total_max_score": 2.0,
+                },
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.evaluate(request)
+
+    assert len(seen) == 1
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/api/v1/evaluate"
+    assert json.loads(seen[0].read()) == request.to_dict()
+    client.close()
+
+
+def test_evaluate_none_optionals_serialize_as_json_null() -> None:
+    """UI-04: absent optional documents and key serialize as JSON ``null``."""
+    seen: list[httpx.Request] = []
+    request = _evaluation_request(with_optional=False)
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        seen.append(http_request)
+        return httpx.Response(
+            200,
+            json={
+                "record_id": 8,
+                "result": {"questions": [], "total_score": 0.0, "total_max_score": 0.0},
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.evaluate(request)
+
+    body = json.loads(seen[0].read())
+    assert body["statement_document_id"] is None
+    assert body["answer_key_document_id"] is None
+    assert body["answer_key_transcription"] is None
+    client.close()
+
+
+def test_evaluate_serializes_two_confirmed_questions_in_order() -> None:
+    """UI-06: each confirmed question serializes label, statement, and max_score."""
+    seen: list[httpx.Request] = []
+    request = EvaluationRequest(
+        response_document_id=1,
+        statement_document_id=None,
+        answer_key_document_id=None,
+        response_transcription=_transcription(),
+        answer_key_transcription=None,
+        questions=[
+            ConfirmedQuestion(label="1", statement="Primeira.", max_score=2.0),
+            ConfirmedQuestion(label="2", statement="Segunda.", max_score=3.0),
+        ],
+    )
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        seen.append(http_request)
+        return httpx.Response(
+            200,
+            json={
+                "record_id": 9,
+                "result": {"questions": [], "total_score": 0.0, "total_max_score": 0.0},
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.evaluate(request)
+
+    body = json.loads(seen[0].read())
+    assert body["questions"] == [
+        {"label": "1", "statement": "Primeira.", "max_score": 2.0},
+        {"label": "2", "statement": "Segunda.", "max_score": 3.0},
+    ]
+    client.close()
+
+
+def test_evaluate_parses_nested_response_with_two_question_results() -> None:
+    """UI-07: the response parses a nested result with per-question results."""
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "record_id": 44,
+                "result": {
+                    "questions": [
+                        _question_result("1", score=1.0, max_score=2.0),
+                        _question_result("2", score=0.5, max_score=3.0),
+                    ],
+                    "total_score": 1.5,
+                    "total_max_score": 5.0,
+                },
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    response = client.evaluate(_evaluation_request())
+
+    assert response.record_id == 44
+    assert [question.label for question in response.result.questions] == ["1", "2"]
+    assert response.result.questions[1].score == 0.5
+    assert response.result.total_score == 1.5
+    assert response.result.total_max_score == 5.0
+    client.close()
+
+
+def test_evaluate_parses_ai_derived_answer() -> None:
+    """UI-07: an AI-derived result carries a non-null derived answer."""
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "record_id": 45,
+                "result": {
+                    "questions": [
+                        _question_result(
+                            "1",
+                            key_source="ai_derived",
+                            derived_answer="A resposta correta é 42.",
+                        )
+                    ],
+                    "total_score": 1.0,
+                    "total_max_score": 2.0,
+                },
+            },
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    response = client.evaluate(_evaluation_request(with_optional=False))
+
+    result = response.result.questions[0]
+    assert result.key_source == "ai_derived"
+    assert result.derived_answer == "A resposta correta é 42."
+    client.close()
+
+
+def test_evaluate_4xx_raises_api_error_with_detail() -> None:
+    """UI-04: a rejected evaluation surfaces the backend pt-BR ``detail``."""
+
+    def handler(http_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "Informe a pontuação máxima da questão."})
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ApiError) as excinfo:
+        client.evaluate(_evaluation_request())
+
+    assert excinfo.value.message == "Informe a pontuação máxima da questão."
     client.close()

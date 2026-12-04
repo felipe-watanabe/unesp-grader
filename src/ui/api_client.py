@@ -12,7 +12,13 @@ from typing import Any
 
 import httpx
 
-from src.ui.models import HealthInfo, Line, TranscriptionResponse
+from src.ui.models import (
+    EvaluationRequest,
+    EvaluationResponse,
+    HealthInfo,
+    Line,
+    TranscriptionResponse,
+)
 
 DEFAULT_API_BASE_URL = "http://127.0.0.1:8000/api/v1"
 UNREACHABLE_MESSAGE = (
@@ -92,3 +98,7 @@ class ApiClient:
             files=[("files", (name, content, mime)) for name, content, mime in files],
         )
         return TranscriptionResponse.from_dict(response.json())
+
+    def evaluate(self, request: EvaluationRequest) -> EvaluationResponse:
+        response = self._request("POST", "/evaluate", json=request.to_dict())
+        return EvaluationResponse.from_dict(response.json())
