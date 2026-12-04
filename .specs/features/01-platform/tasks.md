@@ -163,9 +163,9 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] Config sets `server.address = "127.0.0.1"` and `server.headless = true`
-- [ ] Config sets `browser.gatherUsageStats = false`
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Config sets `server.address = "127.0.0.1"` and `server.headless = true`
+- [x] Config sets `browser.gatherUsageStats = false`
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
 
 **Tests**: none
 **Gate**: build
