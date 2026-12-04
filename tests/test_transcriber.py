@@ -212,8 +212,7 @@ def test_build_messages_embeds_the_data_url_byte_for_byte() -> None:
 def _lines(*textos: str) -> list[TranscriptionLine]:
     """Build numbered lines from the supplied texts."""
     return [
-        TranscriptionLine(numero=index, texto=texto)
-        for index, texto in enumerate(textos, start=1)
+        TranscriptionLine(numero=index, texto=texto) for index, texto in enumerate(textos, start=1)
     ]
 
 
@@ -316,10 +315,7 @@ async def test_transcribe_two_pages_keeps_order_and_continuous_numbering() -> No
     )
 
     assert complete.await_count == 2
-    urls = [
-        call.args[0][1]["content"][0]["image_url"]["url"]
-        for call in complete.await_args_list
-    ]
+    urls = [call.args[0][1]["content"][0]["image_url"]["url"] for call in complete.await_args_list]
     assert urls == ["data:image/png;base64,p1", "data:image/png;base64,p2"]
     assert [line.numero for line in result.linhas] == [1, 2, 3]
     assert [line.texto for line in result.linhas] == ["primeira", "segunda", "terceira"]

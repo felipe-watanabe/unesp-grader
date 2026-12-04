@@ -163,8 +163,7 @@ async def transcribe(
             supports_structured_outputs=supports_structured_outputs,
         )
         merged.extend(
-            TranscriptionLine(numero=len(merged) + 1, texto=line.texto)
-            for line in page.linhas
+            TranscriptionLine(numero=len(merged) + 1, texto=line.texto) for line in page.linhas
         )
         observacoes_visuais.extend(page.observacoes_visuais)
 

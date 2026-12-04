@@ -13,8 +13,7 @@ from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 def _transcription(*textos: str) -> Transcription:
     linhas = [
-        TranscriptionLine(numero=index, texto=texto)
-        for index, texto in enumerate(textos, start=1)
+        TranscriptionLine(numero=index, texto=texto) for index, texto in enumerate(textos, start=1)
     ]
     return Transcription(linhas=linhas, total_linhas_validas=len(linhas))
 
@@ -197,9 +196,7 @@ def test_match_sections_groups_multi_line_section() -> None:
 
     sections = match_sections(transcription, questions)
 
-    assert sections["1"] == (
-        "1) Primeira resposta.\nlinha extra da resposta\noutra linha extra"
-    )
+    assert sections["1"] == ("1) Primeira resposta.\nlinha extra da resposta\noutra linha extra")
     assert sections["2"] == "2) Segunda resposta."
 
 

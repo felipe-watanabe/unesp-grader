@@ -65,9 +65,7 @@ def detect_questions(transcription: Transcription) -> list[Question]:
         label = parse_enumeration(line.texto)
         if label is not None:
             if started:
-                questions.append(
-                    Question(label=current_label, texto="\n".join(current_lines))
-                )
+                questions.append(Question(label=current_label, texto="\n".join(current_lines)))
                 current_lines = [line.texto]
             else:
                 started = True
