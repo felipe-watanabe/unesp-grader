@@ -7,6 +7,10 @@ model consumed by both the Markdown and PDF renderers.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fpdf import FPDF
+from fpdf.enums import XPos, YPos
 
 from src.pipeline.evaluator import (
     EvaluationResult,
@@ -229,3 +233,92 @@ def render_markdown(content: ReportContent) -> str:
         )
 
     return "\n".join(lines).rstrip() + "\n"
+
+
+_PDF_CREATION_DATE = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+def _pdf_write(
+    pdf: FPDF,
+    text: str,
+    *,
+    size: float = 10.0,
+    bold: bool = False,
+    height: float = 5.0,
+) -> None:
+    """Write one wrapped block with the core font, sanitizing arbitrary Unicode."""
+    pdf.set_font("Helvetica", "B" if bold else "", size)
+    pdf.multi_cell(
+        0,
+        height,
+        _safe_pdf_text(text),
+        new_x=XPos.LMARGIN,
+        new_y=YPos.NEXT,
+    )
+
+
+def render_pdf(content: ReportContent) -> bytes:
+    """Render the report content to a deterministic, in-memory pt-BR PDF."""
+    pdf = FPDF()
+    pdf.set_creation_date(_PDF_CREATION_DATE)
+    pdf.set_margins(15, 15, 15)
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    _pdf_write(pdf, content.title, size=16.0, bold=True, height=8.0)
+    _pdf_write(pdf, content.lgpd_note, size=9.0, height=4.5)
+    pdf.ln(2)
+    _pdf_write(
+        pdf,
+        f"{HEADING_TOTALS}: {_format_score(content.total_score)} / "
+        f"{_format_score(content.total_max_score)}",
+        bold=True,
+    )
+    pdf.ln(4)
+
+    for section in content.sections:
+        _pdf_write(pdf, f"Questão {section.label}", size=13.0, bold=True, height=7.0)
+        pdf.ln(1)
+
+        _pdf_write(pdf, f"{HEADING_STATEMENT}:", bold=True)
+        _pdf_write(pdf, section.statement)
+        pdf.ln(1)
+
+        _pdf_write(pdf, f"{HEADING_RESPONSE}:", bold=True)
+        _pdf_write(pdf, section.response)
+        pdf.ln(1)
+
+        _pdf_write(
+            pdf,
+            f"{HEADING_SCORE}: {_format_score(section.score)} / {_format_score(section.max_score)}",
+            bold=True,
+        )
+        _pdf_write(
+            pdf,
+            f"{HEADING_KEY_SOURCE}: {KEY_SOURCE_LABELS[section.key_source]}",
+            bold=True,
+        )
+        pdf.ln(1)
+
+        _pdf_write(pdf, f"{HEADING_STEPS}:", bold=True)
+        for step in section.steps:
+            _pdf_write(
+                pdf,
+                f"{step.step}. {step.title} - "
+                f"{_format_score(step.awarded_points)} / "
+                f"{_format_score(step.maximum_points)}",
+                bold=True,
+            )
+            _pdf_write(pdf, step.rationale)
+            pdf.ln(1)
+
+        if section.key_source is KeySource.AI_DERIVED:
+            _pdf_write(pdf, f"{HEADING_DERIVED_ANSWER}:", bold=True)
+            _pdf_write(pdf, section.derived_answer or "")
+            pdf.ln(1)
+
+        _pdf_write(pdf, f"{HEADING_FEEDBACK}:", bold=True)
+        _pdf_write(pdf, section.feedback)
+        pdf.ln(4)
+
+    return bytes(pdf.output())

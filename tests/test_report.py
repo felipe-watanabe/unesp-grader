@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import pymupdf as fitz
 import pytest
 
 from src.export import report
 from src.export.report import (
     HEADING_DERIVED_ANSWER,
+    HEADING_FEEDBACK,
+    HEADING_KEY_SOURCE,
+    HEADING_RESPONSE,
     HEADING_SCORE,
+    HEADING_STATEMENT,
+    HEADING_STEPS,
+    HEADING_TOTALS,
     KEY_SOURCE_LABELS,
     LGPD_NOTE,
     REPORT_TITLE,
@@ -19,6 +26,7 @@ from src.export.report import (
     _safe_pdf_text,
     build_report_content,
     render_markdown,
+    render_pdf,
 )
 from src.pipeline.evaluator import (
     EvaluationResult,
@@ -426,3 +434,90 @@ def test_safe_pdf_text_returns_empty_string_for_empty_input() -> None:
     """EXPT-02: the empty string maps to the empty string."""
     assert _safe_pdf_text("") == ""
 
+
+def _extract_pdf_text(pdf_bytes: bytes) -> str:
+    with fitz.open(stream=pdf_bytes, filetype="pdf") as document:
+        return "\n".join(page.get_text() for page in document)
+
+
+def _normalize_whitespace(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_render_pdf_returns_in_memory_pdf_bytes() -> None:
+    """EXPT-02: the renderer yields a well-formed PDF in memory, never a file."""
+    pdf_bytes = render_pdf(_make_content())
+
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes.startswith(b"%PDF-")
+    assert pdf_bytes.rstrip().endswith(b"%%EOF")
+
+
+def test_render_pdf_is_deterministic() -> None:
+    """EXPT-02: two renders of the same content are byte-identical."""
+    content = _make_content([_make_section("1"), _make_section("2")])
+
+    assert render_pdf(content) == render_pdf(content)
+
+
+def test_render_pdf_header_has_title_lgpd_note_and_headings() -> None:
+    """EXPT-02/EXPT-03: the PDF carries the title, LGPD note, and section headings."""
+    text = _normalize_whitespace(_extract_pdf_text(render_pdf(_make_content())))
+
+    assert REPORT_TITLE in text
+    assert _normalize_whitespace(LGPD_NOTE) in text
+    for heading in (
+        HEADING_TOTALS,
+        HEADING_STATEMENT,
+        HEADING_RESPONSE,
+        HEADING_SCORE,
+        HEADING_KEY_SOURCE,
+        HEADING_STEPS,
+        HEADING_FEEDBACK,
+    ):
+        assert heading in text
+
+
+def test_render_pdf_renders_score_and_step_rationale() -> None:
+    """EXPT-02: the PDF shows the per-question score and the step-by-step rationale."""
+    step = _make_step(
+        title="Cálculo da área",
+        awarded_points=2.0,
+        maximum_points=5.0,
+        rationale="Uso correto da fórmula",
+    )
+    section = _make_section(score=6.0, max_score=10.0, steps=[step])
+
+    text = _normalize_whitespace(_extract_pdf_text(render_pdf(_make_content([section]))))
+
+    assert f"{HEADING_SCORE}: 6,0 / 10,0" in text
+    assert "Cálculo da área - 2,0 / 5,0" in text
+    assert "Uso correto da fórmula" in text
+
+
+def test_render_pdf_renders_statement_and_response() -> None:
+    """EXPT-02: the PDF carries the question statement and the student response."""
+    section = _make_section(
+        statement="Qual é a área do triângulo?",
+        response="A área é 12 cm²",
+    )
+
+    text = _normalize_whitespace(_extract_pdf_text(render_pdf(_make_content([section]))))
+
+    assert "Qual é a área do triângulo?" in text
+    assert "A área é 12 cm²" in text
+
+
+def test_render_pdf_replaces_non_latin1_characters_without_raising() -> None:
+    """EXPT-02 edge case: unrepresentable Unicode degrades to the safe glyph."""
+    section = _make_section(
+        statement="Área 🫀 do triângulo",
+        response="Resposta 🫀",
+    )
+
+    pdf_bytes = render_pdf(_make_content([section]))
+    text = _normalize_whitespace(_extract_pdf_text(pdf_bytes))
+
+    assert "🫀" not in text
+    assert "Área ? do triângulo" in text
+    assert "Resposta ?" in text

@@ -238,13 +238,13 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `render_pdf(content: ReportContent) -> bytes` is defined using `fpdf2.FPDF` (core `Helvetica` font) and returns bytes, rendered to an in-memory buffer (`output(dest="S")`), never writing a file
-- [ ] Header renders the title and `LGPD_NOTE`; the body renders one section per question with the statement, response, score, step-by-step rationale with partial credit, and feedback — the same fields as `render_markdown` (EXPT-02)
-- [ ] Every user-visible string is passed through `_safe_pdf_text` before being written, so non-Latin-1 characters never raise
-- [ ] Rendering is deterministic: two calls on the same `ReportContent` return byte-identical output (no timestamps/random content)
-- [ ] Unit tests written (in `tests/test_report.py`, rendering in-memory and reading back via `fitz.open(stream=..., filetype="pdf")`): 6 test cases — output starts with `%PDF-` and ends with `%%EOF`; two renders of the same content are byte-identical; extracted text contains the title, `LGPD_NOTE`, and the section headings; extracted text contains a per-question score and a step rationale (same content as the Markdown); extracted text contains the statement and response per question; a content with a non-Latin-1 character renders without raising (glyph replaced) — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `render_pdf(content: ReportContent) -> bytes` is defined using `fpdf2.FPDF` (core `Helvetica` font) and returns bytes, rendered to an in-memory buffer (`output(dest="S")`), never writing a file
+- [x] Header renders the title and `LGPD_NOTE`; the body renders one section per question with the statement, response, score, step-by-step rationale with partial credit, and feedback — the same fields as `render_markdown` (EXPT-02)
+- [x] Every user-visible string is passed through `_safe_pdf_text` before being written, so non-Latin-1 characters never raise
+- [x] Rendering is deterministic: two calls on the same `ReportContent` return byte-identical output (no timestamps/random content)
+- [x] Unit tests written (in `tests/test_report.py`, rendering in-memory and reading back via `fitz.open(stream=..., filetype="pdf")`): 6 test cases — output starts with `%PDF-` and ends with `%%EOF`; two renders of the same content are byte-identical; extracted text contains the title, `LGPD_NOTE`, and the section headings; extracted text contains a per-question score and a step rationale (same content as the Markdown); extracted text contains the statement and response per question; a content with a non-Latin-1 character renders without raising (glyph replaced) — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
