@@ -60,6 +60,26 @@ def test_build_client_passes_resolved_configuration(monkeypatch: pytest.MonkeyPa
     )
 
 
+def test_build_client_cloudflare_reuses_key_as_cf_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AD-005 / GWAY-03: provider=cloudflare reuses the gateway key as the CF token."""
+    factory = Mock(return_value=Mock(name="AsyncOpenAI"))
+    monkeypatch.setattr(client, "AsyncOpenAI", factory)
+    monkeypatch.setattr(client, "resolve_secret", Mock(return_value="sk-cf"))
+    settings = Settings(
+        gateway_provider="cloudflare",
+        cf_account_id="account-123",
+        cf_gateway_id="gateway-456",
+    )
+
+    client.build_client(settings)
+
+    kwargs = factory.call_args.kwargs
+    assert kwargs["api_key"] == "sk-cf"
+    assert kwargs["default_headers"] == {"cf-aig-authorization": "Bearer sk-cf"}
+
+
 def test_build_client_uses_get_settings_and_resolves_gateway_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

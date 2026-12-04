@@ -66,6 +66,17 @@ def test_generic_plain_http_non_loopback_raises() -> None:
     assert "gateway_base_url" in str(excinfo.value)
 
 
+@pytest.mark.parametrize(
+    "base_url",
+    ["http://127.0.0.1:8000/v1", "http://localhost:8000/v1"],
+)
+def test_generic_plain_http_loopback_is_accepted(base_url: str) -> None:
+    """Edge case: plain http:// is allowed for loopback hosts only."""
+    settings = Settings(gateway_provider="generic", gateway_base_url=base_url)
+
+    assert resolve_base_url(GatewayProvider.GENERIC, settings) == base_url
+
+
 def test_openrouter_defaults_to_hosted_base_url() -> None:
     """GWAY-01: OpenRouter uses its hosted base URL when none is configured."""
     provider = GatewayProvider.parse("openrouter")

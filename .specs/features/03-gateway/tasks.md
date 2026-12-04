@@ -130,9 +130,9 @@ T8 -> T9
 - [x] `GatewayProvider.parse(value: str)` maps the four values and raises `GatewayConfigError` on empty/unknown input
 - [x] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; DeepSeek `https://api.deepseek.com`; generic `gateway_base_url`
 - [x] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed, is not `https://` (plain `http://` allowed only for loopback `127.0.0.1`/`localhost`), or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
-- [x] Unit tests written (in `tests/test_gateway_providers.py`): 10 test cases — generic valid; generic empty → error; generic malformed → error; generic `http://` (non-loopback) → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
+- [x] Unit tests written (in `tests/test_gateway_providers.py`): 12 test cases — generic valid; generic empty → error; generic malformed → error; generic `http://` (non-loopback) → error; generic `http://` loopback → accepted; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
 - [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [x] Test count: 10 test cases declared (no silent deletions)
+- [x] Test count: 12 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -184,9 +184,9 @@ T8 -> T9
 - [x] `build_client(settings=None)` constructs `AsyncOpenAI` with `base_url`, `api_key` (`resolve_secret("gateway_api_key")`), `default_headers`, and `max_retries=0`
 - [x] Uses `get_settings()` when no `settings` is passed
 - [x] Propagates `GatewayConfigError` (from `resolve_base_url`) and `SecretNotFoundError` (from `resolve_secret`) without swallowing
-- [x] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` and `resolve_secret`): 4 test cases — correct `base_url`/`api_key`/`default_headers`/`max_retries=0` passed; `resolve_secret` called for the key; empty generic base URL propagates `GatewayConfigError`; missing key propagates `SecretNotFoundError` — compile, not executed
+- [x] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` and `resolve_secret`): 5 test cases — correct `base_url`/`api_key`/`default_headers`/`max_retries=0` passed; `resolve_secret` called for the key; empty generic base URL propagates `GatewayConfigError`; missing key propagates `SecretNotFoundError`; `provider=cloudflare` reuses `gateway_api_key` as the `cf-aig-authorization` token — compile, not executed
 - [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [x] Test count: 4 test cases declared (no silent deletions)
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
@@ -290,7 +290,7 @@ T8 -> T9
 **Done when**:
 
 - [x] `pytest -q -m "not integration"` exits 0
-- [x] Executed count matches the 38 unit tests authored (3 + 10 + 5 + 4 + 5 + 6 + 5), no deletions or skips
+- [x] Executed count matches the 41 unit tests authored (3 + 12 + 5 + 5 + 5 + 6 + 5), no deletions or skips
 - [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -312,7 +312,7 @@ T8 -> T9
 **Done when**:
 
 - [x] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [x] Executed count = 38 (total authored across dev tasks); every skip justified
+- [x] Executed count = 41 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
