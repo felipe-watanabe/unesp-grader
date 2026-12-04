@@ -14,6 +14,7 @@ from src.pipeline.transcriber import (
     Transcription,
     TranscriptionConfigError,
     TranscriptionLine,
+    build_messages,
     resolve_ocr_model,
 )
 
@@ -160,3 +161,42 @@ def test_resolve_ocr_model_raises_when_nothing_is_configured() -> None:
 
     with pytest.raises(TranscriptionConfigError, match="OCR_MODEL"):
         resolve_ocr_model(settings)
+
+
+ENHANCED_DATA_URL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="
+
+
+def test_build_messages_starts_with_system_prompt() -> None:
+    """TRSC-01: the first message is the diplomatic system prompt."""
+    messages = build_messages(ENHANCED_DATA_URL)
+
+    assert messages[0] == {"role": "system", "content": SYSTEM_PROMPT}
+
+
+def test_build_messages_adds_a_user_message() -> None:
+    """TRSC-01: the second message is the user turn carrying the page image."""
+    messages = build_messages(ENHANCED_DATA_URL)
+
+    assert len(messages) == 2
+    assert messages[1]["role"] == "user"
+
+
+def test_build_messages_user_content_is_an_image_url_part() -> None:
+    """TRSC-01: the user content is one OpenAI ``image_url`` part."""
+    messages = build_messages(ENHANCED_DATA_URL)
+
+    content = messages[1]["content"]
+    assert isinstance(content, list)
+    assert content == [
+        {"type": "image_url", "image_url": {"url": ENHANCED_DATA_URL}},
+    ]
+
+
+def test_build_messages_embeds_the_data_url_byte_for_byte() -> None:
+    """TRSC-01: the data URL reaches the request unmodified."""
+    data_url = "data:image/jpeg;base64,/9j/4AAQ+/w=="
+    messages = build_messages(data_url)
+
+    embedded = messages[1]["content"][0]["image_url"]["url"]
+    assert embedded == data_url
+    assert len(embedded) == len(data_url)

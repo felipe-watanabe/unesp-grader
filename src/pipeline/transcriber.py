@@ -91,3 +91,19 @@ def resolve_ocr_model(settings: Settings | None = None) -> str:
     raise TranscriptionConfigError(
         "Nenhum modelo de OCR configurado: defina OCR_MODEL ou OCR_MODEL_FALLBACKS."
     )
+
+
+def build_messages(enhanced_data_url: str) -> list[dict]:
+    """Build the multimodal messages for one enhanced page image.
+
+    The image data URL is embedded verbatim in an OpenAI ``image_url`` part.
+    """
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {
+            "role": "user",
+            "content": [
+                {"type": "image_url", "image_url": {"url": enhanced_data_url}},
+            ],
+        },
+    ]

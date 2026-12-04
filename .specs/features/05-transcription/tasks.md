@@ -305,12 +305,12 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `build_messages(enhanced_data_url: str) -> list[dict]` returns a system message (`{"role": "system", "content": SYSTEM_PROMPT}`) followed by a user message carrying the image
-- [ ] The user message content is the OpenAI multimodal shape `[{"type": "image_url", "image_url": {"url": <enhanced_data_url>}}]`
-- [ ] The enhanced data URL is embedded verbatim (no mutation/truncation)
-- [ ] Unit tests written (in `tests/test_transcriber.py`): 4 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"`; user content is an `image_url` part whose `url` equals the input data URL; the data URL is embedded byte-for-byte — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `build_messages(enhanced_data_url: str) -> list[dict]` returns a system message (`{"role": "system", "content": SYSTEM_PROMPT}`) followed by a user message carrying the image
+- [x] The user message content is the OpenAI multimodal shape `[{"type": "image_url", "image_url": {"url": <enhanced_data_url>}}]`
+- [x] The enhanced data URL is embedded verbatim (no mutation/truncation)
+- [x] Unit tests written (in `tests/test_transcriber.py`): 4 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"`; user content is an `image_url` part whose `url` equals the input data URL; the data URL is embedded byte-for-byte — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
