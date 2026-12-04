@@ -181,12 +181,12 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `build_client(settings=None)` constructs `AsyncOpenAI` with `base_url`, `api_key` (`resolve_secret("gateway_api_key")`), `default_headers`, and `max_retries=0`
-- [ ] Uses `get_settings()` when no `settings` is passed
-- [ ] Propagates `GatewayConfigError` (from `resolve_base_url`) and `SecretNotFoundError` (from `resolve_secret`) without swallowing
-- [ ] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` and `resolve_secret`): 4 test cases — correct `base_url`/`api_key`/`default_headers`/`max_retries=0` passed; `resolve_secret` called for the key; empty generic base URL propagates `GatewayConfigError`; missing key propagates `SecretNotFoundError` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `build_client(settings=None)` constructs `AsyncOpenAI` with `base_url`, `api_key` (`resolve_secret("gateway_api_key")`), `default_headers`, and `max_retries=0`
+- [x] Uses `get_settings()` when no `settings` is passed
+- [x] Propagates `GatewayConfigError` (from `resolve_base_url`) and `SecretNotFoundError` (from `resolve_secret`) without swallowing
+- [x] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` and `resolve_secret`): 4 test cases — correct `base_url`/`api_key`/`default_headers`/`max_retries=0` passed; `resolve_secret` called for the key; empty generic base URL propagates `GatewayConfigError`; missing key propagates `SecretNotFoundError` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
