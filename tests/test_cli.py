@@ -6,7 +6,7 @@ import logging
 import subprocess
 from collections.abc import Callable, Iterator
 from types import FrameType
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
@@ -149,10 +149,12 @@ def test_main_surfaces_error_and_exits_nonzero_when_ui_port_is_in_use(
     api = make_process_mock()
     popen = Mock(return_value=api)
     browser = Mock()
-    probe = Mock()
-    probe.__enter__.return_value.bind.side_effect = OSError("address already in use")
+    probe = MagicMock()
+    probe.bind.side_effect = OSError("address already in use")
+    sock = MagicMock()
+    sock.__enter__.return_value = probe
     monkeypatch.setattr(subprocess, "Popen", popen)
-    monkeypatch.setattr(cli.socket, "socket", Mock(return_value=probe))
+    monkeypatch.setattr(cli.socket, "socket", MagicMock(return_value=sock))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli.webbrowser, "open", browser)
     caplog.set_level(logging.ERROR)
@@ -161,7 +163,7 @@ def test_main_surfaces_error_and_exits_nonzero_when_ui_port_is_in_use(
         cli.main([])
 
     assert excinfo.value.code != 0
-    probe.__enter__.return_value.bind.assert_called_once_with((cli.UI_HOST, cli.UI_PORT))
+    probe.bind.assert_called_once_with((cli.UI_HOST, cli.UI_PORT))
     api.terminate.assert_called_once()
     assert popen.call_count == 1
     browser.assert_not_called()
