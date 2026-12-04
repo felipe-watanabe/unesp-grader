@@ -31,7 +31,7 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
 | --- | --- | --- | --- |
 | A — single file | All logic in `client.py` | Least code, but URL/header/retry/structured concerns are tangled and hard to unit-test in isolation | Rejected |
 | B — modular package | `providers.py` (enum + URL + headers), `errors.py` (exceptions), `client.py` (client + retry + structured) | Each concern isolated and independently testable; matches the 01/02 file layout | **Chosen** |
-| C — per-provider subclasses + factory | `OpenRouterClient` / `CloudflareClient` / `GenericClient` | Providers differ only in base URL + headers, so subclasses add surface for zero benefit and leak provider types to callers | Rejected |
+| C — per-provider subclasses + factory | `OpenRouterClient` / `CloudflareClient` / `DeepSeekClient` / `GenericClient` | Providers differ only in base URL + headers, so subclasses add surface for zero benefit and leak provider types to callers | Rejected |
 
 ---
 
@@ -58,9 +58,9 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
 
 ### `GatewayProvider` (`src/gateway/providers.py`)
 
-- **Purpose**: Closed set of the three provider kinds plus a strict string parser.
+- **Purpose**: Closed set of the four provider kinds plus a strict string parser.
 - **Interfaces**:
-  - `GatewayProvider(str, Enum)` — members `OPENROUTER = "openrouter"`, `CLOUDFLARE = "cloudflare"`, `GENERIC = "generic"`.
+  - `GatewayProvider(str, Enum)` — members `OPENROUTER = "openrouter"`, `CLOUDFLARE = "cloudflare"`, `DEEPSEEK = "deepseek"`, `GENERIC = "generic"`.
   - `GatewayProvider.parse(value: str) -> GatewayProvider` — returns the member; raises `GatewayConfigError` on empty/unknown value.
 - **Dependencies**: `enum`, `src/gateway/errors.py`.
 - **Reuses**: nothing (new).
@@ -72,6 +72,7 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
   - `resolve_base_url(provider: GatewayProvider, settings: Settings) -> str`
     - `OPENROUTER` → `settings.gateway_base_url or OPENROUTER_DEFAULT_BASE_URL` (`https://openrouter.ai/api/v1`).
     - `CLOUDFLARE` → `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; raises `GatewayConfigError` if either ID is empty.
+    - `DEEPSEEK` → `https://api.deepseek.com` (ignores `gateway_base_url`).
     - `GENERIC` → `settings.gateway_base_url` after validation; raises `GatewayConfigError` if empty or not an `http(s)://` URL.
 - **Dependencies**: `urllib.parse`, `src/gateway/errors.py`, `src/core/config.py`.
 - **Reuses**: `Settings` fields.
@@ -83,6 +84,7 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
   - `resolve_default_headers(provider: GatewayProvider, *, cf_aig_token: str = "") -> dict[str, str]`
     - `OPENROUTER` → `{"HTTP-Referer": OPENROUTER_REFERER, "X-Title": OPENROUTER_TITLE}` (attribution-only constants).
     - `CLOUDFLARE` → `{"cf-aig-authorization": "Bearer " + cf_aig_token}` when the token is non-empty, else `{}`.
+    - `DEEPSEEK` → `{}` (no provider-specific headers).
     - `GENERIC` → `{}`.
 - **Dependencies**: `src/gateway/providers.py` (`GatewayProvider`), `src/core/config.py`.
 - **Reuses**: none.
@@ -145,6 +147,8 @@ The client is provider-agnostic at call time: callers pass a model slug and mess
 
 No persisted data. The feature reuses the `Settings` fields from `02-core` (`gateway_provider`, `gateway_base_url`, `cf_account_id`, `cf_gateway_id`) and the `gateway_api_key` secret. `response_model` is a caller-supplied Pydantic `BaseModel`; its JSON schema is derived at call time via `model_json_schema()`. The internal `ProviderSpec` is a plain `(base_url, headers)` result of the resolver functions, not a persisted model.
 
+Model slugs are caller-supplied and provider-dependent — OpenRouter uses `provider/model` slugs, while DeepSeek and generic providers use bare names (e.g. `deepseek-flash`). The gateway forwards the slug verbatim and never interprets its format.
+
 ---
 
 ## Error Handling Strategy
@@ -184,7 +188,7 @@ No persisted data. The feature reuses the `Settings` fields from `02-core` (`gat
 
 ## Open Decisions (surface before Execute — do not silently resolve)
 
-1. **Exact `GATEWAY_PROVIDER` values.** Proposed: `openrouter`, `cloudflare`, `generic`. Confirm these strings (and whether `generic` should instead be `openai`/`custom`).
+1. **Exact `GATEWAY_PROVIDER` values.** Proposed: `openrouter`, `cloudflare`, `deepseek`, `generic`. Confirm these strings (and whether `generic` should instead be `openai`/`custom`).
 2. **Cloudflare `cf-aig-authorization` token source.** `02-core` has only `gateway_api_key`. Proposed: when `provider=cloudflare`, treat the resolved `gateway_api_key` as the Cloudflare API token and send it as `cf-aig-authorization: Bearer <token>` (and as the SDK `api_key`). If the CF token must be distinct from the provider key, `02-core` `Settings` needs a new `cf_aig_authorization` field — a cross-feature change.
 3. **`HTTP-Referer` / `X-Title` values.** These are attribution-only. Proposed: constants `http://localhost:8501` and `unesp-grader`. Confirm, or make them config-driven.
 4. **How `structured_outputs` is detected.** Proposed: the caller passes `supports_structured_outputs: bool` (derived from a config/registry re-verified at design time), NOT a live per-call `GET /models` lookup — keeps the client network-free in unit tests and avoids a second HTTP call per request. Confirm this matches the "detect at runtime" intent (runtime = at call time from capability info, not a live catalog fetch).

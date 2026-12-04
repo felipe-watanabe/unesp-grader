@@ -20,8 +20,8 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command (used only in the Test Execution phase) |
 | --- | --- | --- | --- | --- |
 | Exceptions (`errors.py`) | unit | Both edge cases: exhausted retries carry the last status; config fail-fast names the offending field | `tests/test_gateway_errors.py` | `pytest -q -m "not integration"` |
-| Provider resolution (`providers.py`) | unit | GWAY-01/02/03: correct base URL + headers per provider; every listed edge case (empty/malformed base URL, missing CF IDs, unknown provider) | `tests/test_gateway_providers.py` | `pytest -q -m "not integration"` |
-| Client (`client.py`: build_client, retry, structured, complete) | unit | GWAY-01..06: 1:1 to ACs; mock `AsyncOpenAI` + `tenacity` (tiny injected timings) | `tests/test_gateway_client.py` | `pytest -q -m "not integration"` |
+| Provider resolution (`providers.py`) | unit | GWAY-01..04: correct base URL + headers per provider (incl. DeepSeek); every listed edge case (empty/malformed base URL, missing CF IDs, unknown provider) | `tests/test_gateway_providers.py` | `pytest -q -m "not integration"` |
+| Client (`client.py`: build_client, retry, structured, complete) | unit | GWAY-01..07: 1:1 to ACs; mock `AsyncOpenAI` + `tenacity` (tiny injected timings) | `tests/test_gateway_client.py` | `pytest -q -m "not integration"` |
 
 ---
 
@@ -49,7 +49,7 @@ Phases are ordered and run sequentially - each phase completes before the next b
 
 **Worker profile**: judgement
 
-Provider enum, base-URL and header resolution, exception types, and the `AsyncOpenAI` factory. This is GWAY-01..03 plus the two config edge cases.
+Provider enum, base-URL and header resolution, exception types, and the `AsyncOpenAI` factory. This is GWAY-01..04 plus the two config edge cases.
 
 ```
 T1 -> T2
@@ -62,7 +62,7 @@ T3 -> T4
 
 **Worker profile**: judgement
 
-Transient-error retry, capability-aware structured outputs, and the public `complete()` entry point that ties them together. This is GWAY-04..06.
+Transient-error retry, capability-aware structured outputs, and the public `complete()` entry point that ties them together. This is GWAY-05..07.
 
 ```
 T5 -> T7
@@ -90,7 +90,7 @@ T8 -> T9
 **Depends on**: None
 **Reuses**: N/A (new package)
 
-**Requirement**: GWAY-01 (config fail-fast), GWAY-04 (exhausted-retries error)
+**Requirement**: GWAY-01 (config fail-fast), GWAY-05 (exhausted-retries error)
 
 **Tools**:
 - MCP: NONE
@@ -118,7 +118,7 @@ T8 -> T9
 **Depends on**: T1
 **Reuses**: `src/core/config.py` (`Settings`), `src/gateway/errors.py` (`GatewayConfigError`)
 
-**Requirement**: GWAY-01, GWAY-03
+**Requirement**: GWAY-01, GWAY-03, GWAY-04
 
 **Tools**:
 - MCP: NONE
@@ -126,13 +126,13 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `GatewayProvider(str, Enum)` with `OPENROUTER="openrouter"`, `CLOUDFLARE="cloudflare"`, `GENERIC="generic"`
-- [ ] `GatewayProvider.parse(value: str)` maps the three values and raises `GatewayConfigError` on empty/unknown input
-- [ ] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; generic `gateway_base_url`
+- [ ] `GatewayProvider(str, Enum)` with `OPENROUTER="openrouter"`, `CLOUDFLARE="cloudflare"`, `DEEPSEEK="deepseek"`, `GENERIC="generic"`
+- [ ] `GatewayProvider.parse(value: str)` maps the four values and raises `GatewayConfigError` on empty/unknown input
+- [ ] `resolve_base_url(provider, settings)` returns: OpenRouter default `https://openrouter.ai/api/v1` (or `gateway_base_url` override); Cloudflare `https://gateway.ai.cloudflare.com/v1/{cf_account_id}/{cf_gateway_id}/compat`; DeepSeek `https://api.deepseek.com`; generic `gateway_base_url`
 - [ ] Fails fast (`GatewayConfigError`) when generic `gateway_base_url` is empty/malformed or Cloudflare `cf_account_id`/`cf_gateway_id` is empty
-- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 8 test cases — generic valid; generic empty → error; generic malformed → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error — compile, not executed
+- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 9 test cases — generic valid; generic empty → error; generic malformed → error; OpenRouter default; OpenRouter override; Cloudflare URL built from both IDs; Cloudflare missing account ID → error; Cloudflare missing gateway ID → error; DeepSeek URL — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [ ] Test count: 9 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -146,7 +146,7 @@ T8 -> T9
 **Depends on**: T2
 **Reuses**: `src/gateway/providers.py` (`GatewayProvider`)
 
-**Requirement**: GWAY-02, GWAY-03
+**Requirement**: GWAY-02, GWAY-03, GWAY-04
 
 **Tools**:
 - MCP: NONE
@@ -156,10 +156,10 @@ T8 -> T9
 
 - [ ] `resolve_default_headers(provider, *, cf_aig_token="")` returns `{"HTTP-Referer": ..., "X-Title": ...}` for OpenRouter (attribution constants)
 - [ ] Returns `{"cf-aig-authorization": "Bearer <token>"}` for Cloudflare when the token is non-empty, else `{}`
-- [ ] Returns `{}` for generic
-- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 4 test cases — OpenRouter headers present with expected values; Cloudflare with token → header present; Cloudflare empty token → no header; generic → empty dict — compile, not executed
+- [ ] Returns `{}` for DeepSeek (no provider-specific headers) and for generic
+- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 5 test cases — OpenRouter headers present with expected values; Cloudflare with token → header present; Cloudflare empty token → no header; DeepSeek → empty dict (no special headers); generic → empty dict — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [ ] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -200,7 +200,7 @@ T8 -> T9
 **Depends on**: T4
 **Reuses**: `tenacity`, `openai.APIStatusError`
 
-**Requirement**: GWAY-04
+**Requirement**: GWAY-05
 
 **Tools**:
 - MCP: NONE
@@ -227,7 +227,7 @@ T8 -> T9
 **Depends on**: T4
 **Reuses**: `pydantic.BaseModel`
 
-**Requirement**: GWAY-05, GWAY-06
+**Requirement**: GWAY-06, GWAY-07
 
 **Tools**:
 - MCP: NONE
@@ -254,7 +254,7 @@ T8 -> T9
 **Depends on**: T5, T6, T1
 **Reuses**: `build_client` (T4), `retry_async` (T5), `build_response_format`/`parse_structured` (T6), `GatewayTransientError` (T1)
 
-**Requirement**: GWAY-01, GWAY-02, GWAY-03, GWAY-04, GWAY-05, GWAY-06
+**Requirement**: GWAY-01, GWAY-02, GWAY-03, GWAY-04, GWAY-05, GWAY-06, GWAY-07
 
 **Tools**:
 - MCP: NONE
@@ -290,7 +290,7 @@ T8 -> T9
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 35 unit tests authored (3 + 8 + 4 + 4 + 5 + 6 + 5), no deletions or skips
+- [ ] Executed count matches the 37 unit tests authored (3 + 9 + 5 + 4 + 5 + 6 + 5), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -312,7 +312,7 @@ T8 -> T9
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 35 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 37 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

@@ -2,11 +2,11 @@
 
 ## Problem Statement
 
-The pipeline must call vision and grading models through a managed gateway, but providers differ in base URLs, headers, and structured-output support. A single async wrapper needs to handle three gateway types with retries and a capability-aware structured-output strategy so callers never assume universal `json_schema` support.
+The pipeline must call vision and grading models through a managed gateway, but providers differ in base URLs, headers, and structured-output support. A single async wrapper needs to handle four gateway types (OpenRouter, Cloudflare AI Gateway, DeepSeek, and a generic OpenAI-compatible proxy) with retries and a capability-aware structured-output strategy so callers never assume universal `json_schema` support.
 
 ## Goals
 
-- [ ] Call OpenRouter, Cloudflare AI Gateway, or a generic OpenAI-compatible proxy from one config-driven client.
+- [ ] Call OpenRouter, Cloudflare AI Gateway, DeepSeek, or a generic OpenAI-compatible proxy from one config-driven client.
 - [ ] Survive transient errors with exponential backoff and produce Pydantic-validated structured outputs.
 
 ## Out of Scope
@@ -21,7 +21,7 @@ The pipeline must call vision and grading models through a managed gateway, but 
 
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Model slugs are config-driven | Slugs live in `.env` (OCR_MODEL, ESSAY_GRADER_MODEL, STEM_GRADER_MODEL) and are re-verified against the live OpenRouter catalog before release | OpenRouter slugs are non-static over time | y |
+| Model slugs are config-driven, provider-dependent | `.env` via `OCR_MODEL`/`ESSAY_GRADER_MODEL`/`STEM_GRADER_MODEL`; OpenRouter uses `provider/model` slugs, DeepSeek and generic providers use bare names (e.g. `deepseek-flash`) | Slugs are non-static and the format varies by provider | y |
 | Structured-output capability is per-endpoint | Detect at runtime; never assume universal `json_schema` support | OpenRouter requires a per-model `structured_outputs` check; Cloudflare `/compat` exposes JSON mode for a limited set | y |
 | Retryable status set | `429`, `502`, `503`, `504` | Transient/backpressure errors only | y |
 
@@ -37,11 +37,12 @@ The pipeline must call vision and grading models through a managed gateway, but 
 
 **Acceptance Criteria**:
 
-1. The system SHALL construct an `AsyncOpenAI` client from pydantic-settings for OpenRouter, Cloudflare AI Gateway, or a generic OpenAI-compatible base URL.
+1. The system SHALL construct an `AsyncOpenAI` client from pydantic-settings for OpenRouter, Cloudflare AI Gateway, DeepSeek, or a generic OpenAI-compatible base URL.
 2. WHEN a request targets OpenRouter THEN the system SHALL include `HTTP-Referer` and `X-Title` headers.
 3. WHEN a request targets Cloudflare AI Gateway THEN the system SHALL build the `/compat` URL from `CF_ACCOUNT_ID` and `CF_GATEWAY_ID` and SHALL include the `cf-aig-authorization` header when it is configured.
+4. WHEN a request targets DeepSeek THEN the system SHALL use base URL `https://api.deepseek.com` and SHALL NOT add provider-specific headers.
 
-**Independent Test**: Point the client at each of the three gateway types and confirm the correct base URL and headers are produced.
+**Independent Test**: Point the client at each of the four gateway types and confirm the correct base URL and headers are produced.
 
 ### P1: Transient-error resilience ⭐ MVP
 
@@ -80,13 +81,14 @@ The pipeline must call vision and grading models through a managed gateway, but 
 | GWAY-01 | P1: Multi-provider client | - | Pending |
 | GWAY-02 | P1: Multi-provider client | - | Pending |
 | GWAY-03 | P1: Multi-provider client | - | Pending |
-| GWAY-04 | P1: Transient-error resilience | - | Pending |
-| GWAY-05 | P2: Capability-aware structured outputs | - | Pending |
+| GWAY-04 | P1: Multi-provider client | - | Pending |
+| GWAY-05 | P1: Transient-error resilience | - | Pending |
 | GWAY-06 | P2: Capability-aware structured outputs | - | Pending |
+| GWAY-07 | P2: Capability-aware structured outputs | - | Pending |
 
-**Coverage:** 6 total, 0 mapped to tasks, 6 unmapped ⚠️
+**Coverage:** 7 total, 0 mapped to tasks, 7 unmapped ⚠️
 
 ## Success Criteria
 
-- [ ] The client reaches all three gateway types with correct URLs and headers.
+- [ ] The client reaches all four gateway types with correct URLs and headers.
 - [ ] A mocked transient failure does not surface to the caller until retries are exhausted.

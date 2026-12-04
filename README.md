@@ -43,6 +43,21 @@ uv run unesp-grader api-only     # backend only (for external clients)
 uv run unesp-grader set-secrets  # store gateway credentials securely
 ```
 
+## Model configuration
+
+Models are set in `.env` (see `.env.example`): `OCR_MODEL` (transcription), `STEM_GRADER_MODEL` (question grading), `ESSAY_GRADER_MODEL` (essay, future). The gateway is selected via `GATEWAY_PROVIDER`.
+
+**DeepSeek** (first-class provider):
+
+```env
+GATEWAY_PROVIDER=deepseek
+GATEWAY_API_KEY=sk-...
+OCR_MODEL=deepseek-flash
+STEM_GRADER_MODEL=deepseek-flash
+```
+
+`deepseek-flash` is vision-capable (use it for OCR and grading); `deepseek-v4-pro` is text-only. OpenRouter uses `provider/model` slugs; DeepSeek and generic providers use bare model names.
+
 ## Project layout
 
 ```

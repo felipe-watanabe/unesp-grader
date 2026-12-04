@@ -29,6 +29,8 @@ Machine-readable guidance for LLM coding agents working in this repository.
 
 Python 3.12+ via `uv` · FastAPI + Pydantic v2 · Streamlit · `openai` (AsyncOpenAI) · `httpx` · Pillow + `opencv-python-headless` · `pymupdf` (PDF rasterization) · `fpdf2` (PDF export) · `aiosqlite` · `keyring` · `tenacity` · `platformdirs`.
 
+**Model providers:** OpenRouter, Cloudflare AI Gateway, DeepSeek, or any OpenAI-compatible proxy (via `GATEWAY_PROVIDER`/`GATEWAY_BASE_URL`). DeepSeek uses bare model names — `deepseek-flash` is vision-capable (use for OCR and grading), `deepseek-v4-pro` is text-only.
+
 ## Testing & quality standards
 
 Stack: `pytest` + `mypy` + `ruff` (user-confirmed). Tests are authored in every task but **executed only in the final Test Execution phase**; between phases the gate is compile/build only.
