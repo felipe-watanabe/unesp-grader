@@ -345,15 +345,15 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `@router.post("/evaluate", response_model=EvaluationResponse)` accepts a JSON `EvaluationRequest`; FastAPI rejects a missing/non-positive `max_score` with 400 (API-10) via the schema validator
-- [ ] Reloads the response document (`get_document(response_document_id)` → files → storage bytes → re-rasterize colour originals → `student_image_data_urls`) and, when present, the answer-key document (`answer_key_image_data_urls`); an unknown `response_document_id` → 404
-- [ ] An answer key provided via a reference whose document `kind != "answer_key"` → 400 (API-11)
-- [ ] Builds the confirmed `Question` list (`label`, `texto=statement`) and derives `response_sections = match_sections(response_transcription, questions)` and `answer_key_sections = match_sections(answer_key_transcription, questions)` (when a key is present)
-- [ ] Builds `QuestionInput` per question (`label`, `statement`, `response_section`, `answer_key_section`, `max_score`) and an `EnunciadoInput` (FILE mode from the statement document's images, else TEXT); calls `grade_questions(...)` with the injected `GatewayClient`
-- [ ] Persists via `create_session(response_document_id, statement_document_id, answer_key_document_id, response_transcription, statement_transcription=None, answer_key_transcription, questions, response_sections, answer_key_sections, results=result.questions)` and returns `EvaluationResponse(record_id, result)`
-- [ ] Integration tests written (in `tests/test_api_routes_evaluate.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))`, `grade_questions` via a fake `GatewayClient`): 7 test cases — two questions → two separate per-question `QuestionResult`s; a missing `max_score` → 400; `max_score == 0` → 400; an answer key whose document `kind != "answer_key"` → 400; an answer key provided → `key_source == UPLOADED`; no key → `key_source == AI_DERIVED` with a derived answer; an unknown `response_document_id` → 404 — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `@router.post("/evaluate", response_model=EvaluationResponse)` accepts a JSON `EvaluationRequest`; FastAPI rejects a missing/non-positive `max_score` with 400 (API-10) via the schema validator
+- [x] Reloads the response document (`get_document(response_document_id)` → files → storage bytes → re-rasterize colour originals → `student_image_data_urls`) and, when present, the answer-key document (`answer_key_image_data_urls`); an unknown `response_document_id` → 404
+- [x] An answer key provided via a reference whose document `kind != "answer_key"` → 400 (API-11)
+- [x] Builds the confirmed `Question` list (`label`, `texto=statement`) and derives `response_sections = match_sections(response_transcription, questions)` and `answer_key_sections = match_sections(answer_key_transcription, questions)` (when a key is present)
+- [x] Builds `QuestionInput` per question (`label`, `statement`, `response_section`, `answer_key_section`, `max_score`) and an `EnunciadoInput` (FILE mode from the statement document's images, else TEXT); calls `grade_questions(...)` with the injected `GatewayClient`
+- [x] Persists via `create_session(response_document_id, statement_document_id, answer_key_document_id, response_transcription, statement_transcription=None, answer_key_transcription, questions, response_sections, answer_key_sections, results=result.questions)` and returns `EvaluationResponse(record_id, result)`
+- [x] Integration tests written (in `tests/test_api_routes_evaluate.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))`, `grade_questions` via a fake `GatewayClient`): 7 test cases — two questions → two separate per-question `QuestionResult`s; a missing `max_score` → 400; `max_score == 0` → 400; an answer key whose document `kind != "answer_key"` → 400; an answer key provided → `key_source == UPLOADED`; no key → `key_source == AI_DERIVED` with a derived answer; an unknown `response_document_id` → 404 — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build

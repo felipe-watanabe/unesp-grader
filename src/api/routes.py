@@ -177,3 +177,109 @@ async def transcribe(
         transcription=transcription,
         questions=questions,
     )
+
+
+def _document_image_data_urls(document: DocumentRecord) -> list[str]:
+    """Reload a document's stored files as colour (original) image data URLs."""
+    data_urls: list[str] = []
+    for stored_file in document.files:
+        data = Path(stored_file.storage_path).read_bytes()
+        if data.startswith(b"%PDF-"):
+            data_urls.extend(page.original for page in pdf_to_data_urls(data))
+        else:
+            with Image.open(io.BytesIO(data)) as image:
+                processed = normalize_image(image)
+            data_urls.append(image_to_data_url(processed.original))
+    return data_urls
+
+
+@router.post("/evaluate", response_model=EvaluationResponse)
+async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationResponse:
+    """Grade each confirmed question and persist the resulting session."""
+    repository = await _get_repository(request)
+    client = await _get_gateway_client(request)
+    settings = _settings_for(request)
+
+    response_document = await repository.get_document(payload.response_document_id)
+    if response_document is None:
+        raise HTTPException(status_code=404, detail="Documento não encontrado.")
+
+    answer_key_document: DocumentRecord | None = None
+    answer_key_image_data_urls: list[str] | None = None
+    if payload.answer_key_document_id is not None:
+        answer_key_document = await repository.get_document(payload.answer_key_document_id)
+        if answer_key_document is None:
+            raise HTTPException(status_code=404, detail="Documento não encontrado.")
+        if answer_key_document.kind != "answer_key":
+            raise HTTPException(
+                status_code=400,
+                detail="Tipo de espelho de correção não suportado.",
+            )
+        answer_key_image_data_urls = _document_image_data_urls(answer_key_document)
+
+    statement_document: DocumentRecord | None = None
+    if payload.statement_document_id is not None:
+        statement_document = await repository.get_document(payload.statement_document_id)
+        if statement_document is None:
+            raise HTTPException(status_code=404, detail="Documento não encontrado.")
+
+    questions = [
+        Question(label=question.label, texto=question.statement)
+        for question in payload.questions
+    ]
+    response_sections = match_sections(payload.response_transcription, questions)
+    answer_key_sections = (
+        match_sections(payload.answer_key_transcription, questions)
+        if payload.answer_key_transcription is not None
+        else {}
+    )
+
+    question_inputs = [
+        QuestionInput(
+            label=question.label,
+            statement=question.statement,
+            response_section=response_sections.get(question.label, ""),
+            answer_key_section=answer_key_sections.get(question.label),
+            max_score=question.max_score,
+        )
+        for question in payload.questions
+    ]
+
+    if statement_document is not None and statement_document.files:
+        enunciado = EnunciadoInput(
+            source=EnunciadoSource.FILE,
+            image_data_urls=_document_image_data_urls(statement_document),
+        )
+    else:
+        enunciado = EnunciadoInput(
+            source=EnunciadoSource.TEXT,
+            text="\n".join(question.statement for question in payload.questions).strip()
+            or "Questão sem enunciado.",
+        )
+
+    result = await grade_questions(
+        questions=question_inputs,
+        enunciado=enunciado,
+        student_image_data_urls=_document_image_data_urls(response_document),
+        answer_key_image_data_urls=answer_key_image_data_urls,
+        client=client,
+        settings=settings,
+    )
+
+    record_id = await repository.create_session(
+        response_document_id=response_document.id,
+        statement_document_id=(
+            statement_document.id if statement_document is not None else None
+        ),
+        answer_key_document_id=(
+            answer_key_document.id if answer_key_document is not None else None
+        ),
+        response_transcription=payload.response_transcription,
+        statement_transcription=None,
+        answer_key_transcription=payload.answer_key_transcription,
+        questions=questions,
+        response_sections=response_sections,
+        answer_key_sections=answer_key_sections,
+        results=result.questions,
+    )
+    return EvaluationResponse(record_id=record_id, result=result)

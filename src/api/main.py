@@ -9,6 +9,7 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
@@ -112,6 +113,28 @@ async def _validation_error_handler(request: Request, exc: Exception) -> JSONRes
     return _error_response(400, str(exc) or "Documento inválido ou ilegível.")
 
 
+def _request_validation_detail(exc: RequestValidationError) -> str:
+    """Pick a pt-BR message for the invalid field, defaulting to a generic one."""
+    locations = {
+        str(part) for error in exc.errors() for part in error.get("loc", ())
+    }
+    if "max_score" in locations:
+        return "Informe a pontuação máxima da questão."
+    if "format" in locations:
+        return "Formato inválido. Use 'pdf' ou 'md'."
+    return "Dados da requisição inválidos."
+
+
+async def _request_validation_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Map malformed JSON bodies and parameters to 400 with a pt-BR detail."""
+    detail = (
+        _request_validation_detail(exc)
+        if isinstance(exc, RequestValidationError)
+        else "Dados da requisição inválidos."
+    )
+    return _error_response(400, detail)
+
+
 async def _timeout_handler(request: Request, exc: Exception) -> JSONResponse:
     """Map a pipeline timeout to 504."""
     return _error_response(504, "Tempo limite excedido.")
@@ -146,6 +169,7 @@ def create_app(
     ):
         application.add_exception_handler(config_error, _config_error_handler)
     application.add_exception_handler(GatewayTransientError, _gateway_transient_handler)
+    application.add_exception_handler(RequestValidationError, _request_validation_handler)
     for document_error in (
         ImageValidationError,
         DocumentTooLargeError,
