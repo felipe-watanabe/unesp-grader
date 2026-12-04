@@ -50,6 +50,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: src/gateway/providers.py:97 (gateway)
 - last seen: 2026-12-04T00:53:51Z
 
+### L-007 - When a spec names a literal output format, assert that exact format in the output and record any schema deviation as an AD rather than leaving it an open decision.
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `pipeline` · harmful: 0
+- features: 05-transcription
+- evidence: TRSC-01 (pipeline)
+- last seen: 2026-12-04T01:43:45Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

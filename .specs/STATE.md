@@ -49,14 +49,21 @@
 - **Date**: 2026-12-03
 - **Status**: active
 
+### AD-007
+- **Decision**: `TranscriptionLine.numero: int` is the authoritative line index; the `[L01]`/`[L02]` labels are prompt-level enumeration only and never appear literally in `texto`.
+- **Reason**: The schema stores a structured index, not a textual label; the label is the model's enumeration mechanism.
+- **Scope**: `src/pipeline/transcriber.py`
+- **Date**: 2026-12-03
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform, 02-core, 03-gateway, 04-vision complete (verified PASS); 05-transcription next
-- **Completed**: 01-platform + 02-core + 03-gateway + 04-vision committed + Verifier PASS; spec/design/tasks for all 10 validated
+- **Phase / Task**: Execute in progress — 01-platform through 05-transcription complete (verified PASS); 06-evaluation next
+- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription committed + Verifier PASS; spec/design/tasks for all 10 validated
 - **In-progress** (file:line): none
-- **Test execution**: green — 109 unit tests (15 platform + 19 core + 41 gateway + 34 vision)
-- **Next step**: Begin 05-transcription Execute (Phase 1: schema, prompt & model selection)
+- **Test execution**: green — 161 unit tests
+- **Next step**: Begin 06-evaluation Execute (Phase 1: schema)
 - **Blockers**: none
-- **Uncommitted files**: none (committing validation.md + lessons now)
+- **Uncommitted files**: AD-007 + validation.md + lessons (committing now)
 - **Branch**: main

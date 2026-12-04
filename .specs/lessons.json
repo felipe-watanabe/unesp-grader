@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 7,
+  "next_id": 8,
   "lessons": [
     {
       "id": "L-001",
@@ -112,6 +112,24 @@
       ],
       "created": "2026-12-04T00:53:51Z",
       "last_seen": "2026-12-04T00:53:51Z"
+    },
+    {
+      "id": "L-007",
+      "key": "spec_precision_gap::when a spec names a literal output format assert that exact format in the output and record any schema deviation as an ad rather than leaving it an open decision",
+      "text": "When a spec names a literal output format, assert that exact format in the output and record any schema deviation as an AD rather than leaving it an open decision.",
+      "signal": "spec_precision_gap",
+      "scope": "pipeline",
+      "status": "candidate",
+      "features": [
+        "05-transcription"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "TRSC-01 (pipeline)"
+      ],
+      "created": "2026-12-04T01:43:45Z",
+      "last_seen": "2026-12-04T01:43:45Z"
     }
   ]
 }

@@ -39,7 +39,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 6. **Leading preamble lines** (statement header before the first enumeration, e.g. "Questões"): chosen to be prepended to the first question's `texto`. Alternative: discarded. Confirm.
 7. **Unlabeled-question label value** (edge case "no recognizable enumeration"): chosen `label=""` with `texto` = the whole joined statement. Alternative: a sentinel like `"__UNLABELED__"`. Confirm.
 8. **`observacoes_visuais` shape**: chosen `list[str]` (empty list when none). A single free-text `str` (or a fixed set of boolean flags) are alternatives. Confirm `list[str]`.
-9. **`[L01]` label vs `numero`**: chosen that `numero` is authoritative and `[L01]` is prompt-level enumeration. If the label must literally appear in `texto`, the schema/normalization changes.
+9. **`[L01]` label vs `numero`** — RESOLVED (AD-007): `numero: int` is the authoritative line index; `[L01]`/`[L02]` are prompt-level enumeration only and never appear literally in `texto`.
 
 ## Test Coverage Matrix
 
