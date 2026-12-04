@@ -167,12 +167,12 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `RASURA_MARKER = "[RASURA]"`, `ILEGIVEL_MARKER = "[ILEGÍVEL]"`, and `FIGURA_MARKER = "[FIGURA]"` module constants defined
-- [ ] `SYSTEM_PROMPT` is a pt-BR string (no English) instructing the model to: transcribe line by line matching the physical lines, enumerating each `[L01]`, `[L02]`, …; preserve every spelling, accentuation, punctuation, capitalization, and hyphenation error verbatim (never auto-correct); mark crossed-out words with the `RASURA_MARKER`; mark illegible words with the `ILEGIVEL_MARKER`; mark embedded images/drawings with the `FIGURA_MARKER` at their location; and return JSON with `linhas` (`numero`/`texto`), `total_linhas_validas`, and `observacoes_visuais`
-- [ ] The prompt references `RASURA_MARKER`, `ILEGIVEL_MARKER`, and `FIGURA_MARKER` by value (not hardcoded duplicates)
-- [ ] Unit tests written (in `tests/test_transcriber.py`): 6 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs physical-line enumeration with `[L01]`/`[L02]` labels; prompt mandates verbatim preservation (spelling/accentuation/punctuation/capitalization/hyphenation); prompt mandates `[RASURA]` for crossed-out and `[ILEGÍVEL]` for illegible text; prompt mandates `[FIGURA]` for embedded images/drawings; the three marker constants equal their exact strings and all appear in the prompt — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `RASURA_MARKER = "[RASURA]"`, `ILEGIVEL_MARKER = "[ILEGÍVEL]"`, and `FIGURA_MARKER = "[FIGURA]"` module constants defined
+- [x] `SYSTEM_PROMPT` is a pt-BR string (no English) instructing the model to: transcribe line by line matching the physical lines, enumerating each `[L01]`, `[L02]`, …; preserve every spelling, accentuation, punctuation, capitalization, and hyphenation error verbatim (never auto-correct); mark crossed-out words with the `RASURA_MARKER`; mark illegible words with the `ILEGIVEL_MARKER`; mark embedded images/drawings with the `FIGURA_MARKER` at their location; and return JSON with `linhas` (`numero`/`texto`), `total_linhas_validas`, and `observacoes_visuais`
+- [x] The prompt references `RASURA_MARKER`, `ILEGIVEL_MARKER`, and `FIGURA_MARKER` by value (not hardcoded duplicates)
+- [x] Unit tests written (in `tests/test_transcriber.py`): 6 test cases — `SYSTEM_PROMPT` is non-empty and pt-BR; prompt instructs physical-line enumeration with `[L01]`/`[L02]` labels; prompt mandates verbatim preservation (spelling/accentuation/punctuation/capitalization/hyphenation); prompt mandates `[RASURA]` for crossed-out and `[ILEGÍVEL]` for illegible text; prompt mandates `[FIGURA]` for embedded images/drawings; the three marker constants equal their exact strings and all appear in the prompt — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
