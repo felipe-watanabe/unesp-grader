@@ -165,12 +165,12 @@ T9 → T10
 
 **Done when**:
 
-- [ ] Filter masks a configured secret value (e.g. `sk-...`) in the rendered record as `<redacted>`
-- [ ] Filter masks `authorization`, `api-key`, `x-api-key`, `cf-aig-authorization` header values and `Bearer <token>`
-- [ ] Filter leaves non-secret text unchanged
-- [ ] Unit tests written for every Done-when criterion
-- [ ] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
-- [ ] Test count: 5 test cases declared
+- [x] Filter masks a configured secret value (e.g. `sk-...`) in the rendered record as `<redacted>`
+- [x] Filter masks `authorization`, `api-key`, `x-api-key`, `cf-aig-authorization` header values and `Bearer <token>`
+- [x] Filter leaves non-secret text unchanged
+- [x] Unit tests written for every Done-when criterion
+- [x] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
+- [x] Test count: 5 test cases declared
 
 **Tests**: unit
 **Gate**: compile

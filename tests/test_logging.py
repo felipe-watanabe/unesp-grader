@@ -8,6 +8,11 @@ from pathlib import Path
 import platformdirs
 
 from src.core import logging as logging_setup
+from src.core.logging import SecretRedactionFilter
+
+
+def _record(message: str) -> logging.LogRecord:
+    return logging.LogRecord("tests", logging.INFO, __file__, 1, message, (), None)
 
 
 def test_get_log_dir_is_data_dir_logs() -> None:
@@ -40,3 +45,49 @@ def test_resolve_log_level_falls_back_to_info_on_invalid() -> None:
     """LOG-09: unrecognized or empty input falls back to INFO."""
     assert logging_setup.resolve_log_level("garbage") == logging.INFO
     assert logging_setup.resolve_log_level("") == logging.INFO
+
+
+def test_filter_masks_configured_secret() -> None:
+    """LOG-03: a configured secret value is replaced with ``<redacted>``."""
+    record = _record("api key is sk-secret-123 here")
+
+    assert SecretRedactionFilter(["sk-secret-123"]).filter(record) is True
+    assert record.getMessage() == "api key is <redacted> here"
+
+
+def test_filter_masks_authorization_header() -> None:
+    """LOG-03: an ``authorization`` header value is redacted."""
+    record = _record("Authorization: Bearer token-xyz")
+
+    SecretRedactionFilter().filter(record)
+
+    assert "token-xyz" not in record.getMessage()
+    assert "Authorization" in record.getMessage()
+
+
+def test_filter_masks_api_key_headers() -> None:
+    """LOG-03: ``x-api-key`` and ``cf-aig-authorization`` values are redacted."""
+    record = _record("x-api-key: abc123 and cf-aig-authorization: def456")
+
+    SecretRedactionFilter().filter(record)
+
+    assert "abc123" not in record.getMessage()
+    assert "def456" not in record.getMessage()
+
+
+def test_filter_masks_bearer_token() -> None:
+    """LOG-03: a standalone ``Bearer`` token is redacted."""
+    record = _record("Bearer secret-token-99")
+
+    SecretRedactionFilter().filter(record)
+
+    assert "secret-token-99" not in record.getMessage()
+
+
+def test_filter_leaves_non_secret_text_unchanged() -> None:
+    """LOG-03: ordinary text is untouched."""
+    record = _record("question 1 scored 0.5 of 1.0")
+
+    SecretRedactionFilter().filter(record)
+
+    assert record.getMessage() == "question 1 scored 0.5 of 1.0"

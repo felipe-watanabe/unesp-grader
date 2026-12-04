@@ -7,6 +7,8 @@ handler here and pipes the FastAPI/Streamlit subprocess output through it.
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Iterable
 from pathlib import Path
 
 import platformdirs
@@ -35,3 +37,33 @@ def resolve_log_level(raw: str) -> int:
     """
     level = logging.getLevelNamesMapping().get(raw.strip().upper())
     return level if isinstance(level, int) else logging.INFO
+
+
+_CREDENTIAL_RE = re.compile(
+    r"(?i)\b(authorization|api[-_]?key|x-api-key|cf-aig-authorization)(\s*[:=]\s*)\S+"
+)
+_BEARER_RE = re.compile(r"(?i)\b(bearer\s+)\S+")
+
+
+def redact_text(text: str, secrets: Iterable[str] = ()) -> str:
+    """Mask credential values in ``text``, returning the redacted string."""
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, "<redacted>")
+    text = _CREDENTIAL_RE.sub(r"\1\2<redacted>", text)
+    text = _BEARER_RE.sub(r"\1<redacted>", text)
+    return text
+
+
+class SecretRedactionFilter(logging.Filter):
+    """Drop raw credentials from log records before they reach a handler."""
+
+    def __init__(self, secrets: Iterable[str] = ()) -> None:
+        super().__init__()
+        self._secrets = tuple(secret for secret in secrets if secret)
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Rewrite the record's message with credential values redacted."""
+        record.msg = redact_text(record.getMessage(), self._secrets)
+        record.args = ()
+        return True
