@@ -59,11 +59,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform … 09-api complete (verified PASS); 10-ui next.
-- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export, 09-api committed + Verifier PASS. 09-api (61 tests: 27 unit + 34 integration; schemas, safety/app shell, transcribe/evaluate/history/export endpoints).
+- **Phase / Task**: Execute COMPLETE — all 10 features implemented, tested, and verified PASS.
+- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export, 09-api, 10-ui committed + Verifier PASS. 10-ui (52 unit tests: wire-mirror dataclasses, `ApiClient` wrapper, `filter_empty_lines`, Streamlit app, import-boundary ast test).
 - **In-progress** (file:line): none.
-- **Test execution**: green — 354 tests (281 unit + 73 integration).
-- **Next step**: Begin 10-ui Execute (11 dev tasks across 2 phases; see `.specs/features/10-ui/tasks.md`).
+- **Test execution**: green — 406 tests (333 unit + 73 integration), ruff clean.
+- **Next step**: none (MVP build order 01→10 complete). Optional follow-ups: cross-OS PDF byte-identity acceptance (08), UAT, `README`/docs polish.
 - **Blockers**: none
 - **Uncommitted files**: none (tree clean)
 - **Branch**: main
