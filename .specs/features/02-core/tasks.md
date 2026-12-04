@@ -160,11 +160,11 @@ T4 -> T5
 
 **Done when**:
 
-- [ ] `check_env_permissions(env_path: Path = Path(".env")) -> None` implemented: returns immediately on non-POSIX; otherwise `os.stat` inspects the file and emits a pt-BR warning via `logging` when `stat.S_IMODE(...) & 0o077` is non-zero — never hard-fails
-- [ ] `get_settings()` calls `check_env_permissions()` after loading
-- [ ] Unit tests written (in `tests/test_config.py`): 4 test cases — looser-than-0600 warns; 0600 does not warn; missing file does not warn; non-POSIX is a no-op — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `check_env_permissions(env_path: Path = Path(".env")) -> None` implemented: returns immediately on non-POSIX; otherwise `os.stat` inspects the file and emits a pt-BR warning via `logging` when `stat.S_IMODE(...) & 0o077` is non-zero — never hard-fails
+- [x] `get_settings()` calls `check_env_permissions()` after loading
+- [x] Unit tests written (in `tests/test_config.py`): 4 test cases — looser-than-0600 warns; 0600 does not warn; missing file does not warn; non-POSIX is a no-op — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

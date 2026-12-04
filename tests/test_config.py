@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import pytest
@@ -110,3 +111,66 @@ def test_ocr_model_fallbacks_parses_into_list() -> None:
 
     assert settings.ocr_model_fallback_list == ["deepseek-flash", "openrouter-vision"]
     assert empty.ocr_model_fallback_list == []
+
+
+def test_check_env_permissions_warns_when_looser_than_0600(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """CORE-05: group/other access bits to ``.env`` trigger a warning."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("GATEWAY_PROVIDER=deepseek\n", encoding="utf-8")
+    env_file.chmod(0o644)
+    caplog.set_level(logging.WARNING, logger="src.core.config")
+
+    config.check_env_permissions(env_file)
+
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    message = warnings[0].getMessage()
+    assert "permissões mais abertas que 0600" in message
+    assert ".env" in message
+
+
+def test_check_env_permissions_silent_when_0600(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """CORE-05: an owner-only ``.env`` produces no warning."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("GATEWAY_PROVIDER=deepseek\n", encoding="utf-8")
+    env_file.chmod(0o600)
+    caplog.set_level(logging.WARNING, logger="src.core.config")
+
+    config.check_env_permissions(env_file)
+
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
+
+
+def test_check_env_permissions_silent_when_env_missing(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """CORE-05: a missing ``.env`` is skipped instead of failing."""
+    caplog.set_level(logging.WARNING, logger="src.core.config")
+
+    config.check_env_permissions(tmp_path / ".env")
+
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []
+
+
+def test_check_env_permissions_noop_on_non_posix(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CORE-05: the guard only applies to POSIX platforms."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("GATEWAY_PROVIDER=deepseek\n", encoding="utf-8")
+    env_file.chmod(0o644)
+    monkeypatch.setattr(config.os, "name", "nt")
+    caplog.set_level(logging.WARNING, logger="src.core.config")
+
+    config.check_env_permissions(env_file)
+
+    assert [record for record in caplog.records if record.levelno >= logging.WARNING] == []

@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+import os
+import stat
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
@@ -34,6 +41,26 @@ class Settings(BaseSettings):
         return [name.strip() for name in self.ocr_model_fallbacks.split(",") if name.strip()]
 
 
+def check_env_permissions(env_path: Path = Path(".env")) -> None:
+    """Warn when ``.env`` is accessible by group or others on POSIX.
+
+    The check never raises: an unreadable or missing file is simply skipped.
+    """
+    if os.name != "posix":
+        return
+    try:
+        mode = stat.S_IMODE(os.stat(env_path).st_mode)
+    except OSError:
+        return
+    if mode & 0o077:
+        logger.warning(
+            "O arquivo %s tem permissões mais abertas que 0600; "
+            "restrinja com `chmod 600 %s` para proteger as credenciais.",
+            env_path,
+            env_path,
+        )
+
+
 _settings: Settings | None = None
 
 
@@ -42,4 +69,5 @@ def get_settings() -> Settings:
     global _settings
     if _settings is None:
         _settings = Settings()
+        check_env_permissions()
     return _settings
