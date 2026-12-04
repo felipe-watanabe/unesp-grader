@@ -354,8 +354,8 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `uv run pytest -q && uv run ruff check . && uv run ruff format --check .` exits 0
-- [ ] Executed count = 444 total (371 unit + 73 integration); every skip justified
+- [x] `uv run pytest -q && uv run ruff check . && uv run ruff format --check .` exits 0
+- [x] Executed count = 444 total (371 unit + 73 integration); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
