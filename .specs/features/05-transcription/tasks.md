@@ -249,13 +249,13 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `detect_questions(transcription: Transcription) -> list[Question]` walks `transcription.linhas` in order; a line whose `texto` starts with a recognized enumeration (via `parse_enumeration`) begins a new question; subsequent non-enumeration lines append to the current question's `texto`
-- [ ] Each returned `Question.label` is the recognized label and `.texto` is the concatenated question body (enumeration text preserved verbatim)
-- [ ] A statement with no recognized enumeration returns a single unlabeled question (`label == ""`, `texto` = the joined statement lines)
-- [ ] An empty `linhas` returns an empty list
-- [ ] Unit tests written (in `tests/test_questions.py`, `Transcription` built in-test): 6 test cases — a statement with `1.`/`2.`/`3.` returns three questions with correct labels and text; a question body spanning multiple physical lines is grouped into one question; mixed styles (`1.`, `1a`, `a)`, `I.`) all detected with correct labels; no enumeration → single unlabeled question; question text preserves spelling/formatting verbatim; empty `linhas` → empty list — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `detect_questions(transcription: Transcription) -> list[Question]` walks `transcription.linhas` in order; a line whose `texto` starts with a recognized enumeration (via `parse_enumeration`) begins a new question; subsequent non-enumeration lines append to the current question's `texto`
+- [x] Each returned `Question.label` is the recognized label and `.texto` is the concatenated question body (enumeration text preserved verbatim)
+- [x] A statement with no recognized enumeration returns a single unlabeled question (`label == ""`, `texto` = the joined statement lines)
+- [x] An empty `linhas` returns an empty list
+- [x] Unit tests written (in `tests/test_questions.py`, `Transcription` built in-test): 6 test cases — a statement with `1.`/`2.`/`3.` returns three questions with correct labels and text; a question body spanning multiple physical lines is grouped into one question; mixed styles (`1.`, `1a`, `a)`, `I.`) all detected with correct labels; no enumeration → single unlabeled question; question text preserves spelling/formatting verbatim; empty `linhas` → empty list — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

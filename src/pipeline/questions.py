@@ -11,6 +11,8 @@ import re
 
 from pydantic import BaseModel
 
+from src.pipeline.transcriber import Transcription
+
 # Order matters: an alphanumeric label (``1a``) also starts with digits, so it
 # must be checked before the numeric pattern. Alphabetic labels are lowercase and
 # roman labels are uppercase, so those two never overlap.
@@ -43,3 +45,39 @@ def parse_enumeration(texto: str) -> str | None:
         if match is not None:
             return match.group(0).rstrip(".)")
     return None
+
+
+def detect_questions(transcription: Transcription) -> list[Question]:
+    """Split a transcribed statement into questions by their enumeration.
+
+    A line beginning with a recognized enumeration starts a new question; every
+    following non-enumeration line is appended to that question's ``texto``. Lines
+    before the first enumeration are prepended to the first question. A statement
+    with no recognized enumeration yields one unlabeled question (``label == ""``)
+    containing the whole joined text, and an empty transcription yields ``[]``.
+    """
+    questions: list[Question] = []
+    current_label = ""
+    current_lines: list[str] = []
+    started = False
+
+    for line in transcription.linhas:
+        label = parse_enumeration(line.texto)
+        if label is not None:
+            if started:
+                questions.append(
+                    Question(label=current_label, texto="\n".join(current_lines))
+                )
+            else:
+                started = True
+            current_label = label
+            current_lines.append(line.texto)
+        else:
+            current_lines.append(line.texto)
+
+    if started:
+        questions.append(Question(label=current_label, texto="\n".join(current_lines)))
+    elif current_lines:
+        questions.append(Question(label="", texto="\n".join(current_lines)))
+
+    return questions

@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
-from src.pipeline.questions import Question, parse_enumeration
+from src.pipeline.questions import Question, detect_questions, parse_enumeration
+from src.pipeline.transcriber import Transcription, TranscriptionLine
+
+
+def _transcription(*textos: str) -> Transcription:
+    linhas = [
+        TranscriptionLine(numero=index, texto=texto)
+        for index, texto in enumerate(textos, start=1)
+    ]
+    return Transcription(linhas=linhas, total_linhas_validas=len(linhas))
 
 
 def test_question_validates_label_and_texto() -> None:
@@ -59,3 +68,91 @@ def test_parse_numeric_paren_enumeration() -> None:
 def test_parse_alphabetic_dot_enumeration() -> None:
     """TRSC-08/AD-006: ``a.`` is an alphabetic enumeration normalized to ``a``."""
     assert parse_enumeration("a. Primeira alternativa.") == "a"
+
+
+def test_detect_questions_splits_numeric_statement() -> None:
+    """TRSC-07: numeric enumerations split the statement into labeled questions."""
+    transcription = _transcription(
+        "1. Resolva a equação.",
+        "2. Calcule a área.",
+        "3. Explique o resultado.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1", "2", "3"]
+    assert [question.texto for question in questions] == [
+        "1. Resolva a equação.",
+        "2. Calcule a área.",
+        "3. Explique o resultado.",
+    ]
+
+
+def test_detect_questions_groups_multi_line_body() -> None:
+    """TRSC-07: continuation lines belong to the preceding question."""
+    transcription = _transcription(
+        "1. Primeira questão",
+        "com continuação",
+        "e mais uma linha",
+        "2. Segunda questão",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1", "2"]
+    assert questions[0].texto == "1. Primeira questão\ncom continuação\ne mais uma linha"
+    assert questions[1].texto == "2. Segunda questão"
+
+
+def test_detect_questions_recognizes_mixed_styles() -> None:
+    """TRSC-08: numeric, alphanumeric, alphabetic, and roman labels all split."""
+    transcription = _transcription(
+        "1. Numérica",
+        "1a Alfa numérica",
+        "a) Alfabética",
+        "I. Romana",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1", "1a", "a", "I"]
+    assert [question.texto for question in questions] == [
+        "1. Numérica",
+        "1a Alfa numérica",
+        "a) Alfabética",
+        "I. Romana",
+    ]
+
+
+def test_detect_questions_without_enumeration_returns_single_unlabeled() -> None:
+    """TRSC-07 edge case: no enumeration yields one unlabeled question."""
+    transcription = _transcription(
+        "Este enunciado não tem enumeração",
+        "e segue em duas linhas",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert len(questions) == 1
+    assert questions[0].label == ""
+    assert questions[0].texto == "Este enunciado não tem enumeração\ne segue em duas linhas"
+
+
+def test_detect_questions_preserves_text_verbatim() -> None:
+    """TRSC-02/TRSC-07: spelling and formatting survive question detection."""
+    transcription = _transcription(
+        "1. Calcule a area do triangulo",
+        "2. Explique por que a soma e positiva",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert questions[0].texto == "1. Calcule a area do triangulo"
+    assert questions[1].texto == "2. Explique por que a soma e positiva"
+
+
+def test_detect_questions_empty_transcription_returns_empty_list() -> None:
+    """TRSC-07 edge case: an empty transcription has no questions."""
+    transcription = Transcription(linhas=[], total_linhas_validas=0)
+
+    assert detect_questions(transcription) == []
