@@ -276,14 +276,14 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `MAX_UPLOAD_DIMENSION` module constant defined (default `8000`, see Open decision 8)
-- [ ] `DocumentTooLargeError(Exception)` defined with a clear pt-BR message naming the document
-- [ ] `@dataclass(frozen=True) StoredFile` defined with `storage_path: str`, `sha256: str`, `original_filename: str`
-- [ ] `save_document_file(data: bytes, *, original_filename: str) -> StoredFile` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a **server-generated** file name (`<sha256>.bin` — never the user-supplied `original_filename`, which is stored only as sanitized display metadata), and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
-- [ ] The DB is never touched here — only the filesystem and a checksum (file bytes stay out of the DB)
-- [ ] Integration tests written (in `tests/test_storage.py`, real filesystem under `tmp_path`, no DB): 6 test cases — the file is written under `uploads` and the directory is created on first use; the returned `sha256` equals `hashlib.sha256(data).hexdigest()`; the on-disk bytes round-trip to the original; an image exceeding `MAX_UPLOAD_DIMENSION` raises `DocumentTooLargeError` and writes nothing; an image within the cap is stored successfully; a hostile `original_filename` (`../../etc/passwd`) does not escape `uploads` (on-disk name is the generated digest, `original_filename` stored sanitized) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `MAX_UPLOAD_DIMENSION` module constant defined (default `8000`, see Open decision 8)
+- [x] `DocumentTooLargeError(Exception)` defined with a clear pt-BR message naming the document
+- [x] `@dataclass(frozen=True) StoredFile` defined with `storage_path: str`, `sha256: str`, `original_filename: str`
+- [x] `save_document_file(data: bytes, *, original_filename: str) -> StoredFile` validates dimensions (rejecting with `DocumentTooLargeError` before any write), creates `get_uploads_dir()` on first use, writes the bytes to a **server-generated** file name (`<sha256>.bin` — never the user-supplied `original_filename`, which is stored only as sanitized display metadata), and returns the reference with `sha256 == hashlib.sha256(data).hexdigest()`
+- [x] The DB is never touched here — only the filesystem and a checksum (file bytes stay out of the DB)
+- [x] Integration tests written (in `tests/test_storage.py`, real filesystem under `tmp_path`, no DB): 6 test cases — the file is written under `uploads` and the directory is created on first use; the returned `sha256` equals `hashlib.sha256(data).hexdigest()`; the on-disk bytes round-trip to the original; an image exceeding `MAX_UPLOAD_DIMENSION` raises `DocumentTooLargeError` and writes nothing; an image within the cap is stored successfully; a hostile `original_filename` (`../../etc/passwd`) does not escape `uploads` (on-disk name is the generated digest, `original_filename` stored sanitized) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
