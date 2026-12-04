@@ -1,7 +1,20 @@
 local-docs
 
+# Secrets and local environment (never commit real credentials)
 .env
+.env.*
+!.env.example
 
 node_modules
 
 .ai-jail
+
+# Local runtime data and generated artifacts
+*.db
+*.sqlite*
+data/
+uploads/
+
+# Tooling caches and virtual environments
+.venv/
+__pycache__/

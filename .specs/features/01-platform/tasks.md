@@ -117,9 +117,9 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `.gitignore` ignores `.env`, `.env.*` (except `.env.example`), `*.db`, `*.sqlite*`, `data/`, `uploads/`, `.venv/`, `__pycache__/`
-- [ ] `.env.example` lists `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, `STEM_GRADER_MODEL` — non-secret fields preset (`GATEWAY_PROVIDER=deepseek`, model slugs `deepseek-flash`), every secret field empty
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] `.gitignore` ignores `.env`, `.env.*` (except `.env.example`), `*.db`, `*.sqlite*`, `data/`, `uploads/`, `.venv/`, `__pycache__/`
+- [x] `.env.example` lists `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, `STEM_GRADER_MODEL` — non-secret fields preset (`GATEWAY_PROVIDER=deepseek`, model slugs `deepseek-flash`), every secret field empty
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
