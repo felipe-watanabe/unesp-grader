@@ -437,9 +437,9 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `pytest -q -m integration` exits 0
-- [ ] Executed count matches the 39 integration tests authored (5 + 4 + 4 + 6 + 4 + 7 + 4 + 5), no deletions or skips
-- [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
+- [x] `pytest -q -m integration` exits 0
+- [x] Executed count matches the 39 integration tests authored (5 + 4 + 4 + 6 + 4 + 7 + 4 + 5), no deletions or skips
+- [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
 **Gate**: test-full
