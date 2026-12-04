@@ -163,16 +163,16 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `src/db/__init__.py` empty package marker exists
-- [ ] `get_data_dir() -> Path` returns `Path(platformdirs.user_data_dir("unesp-grader"))`
-- [ ] `get_db_path() -> Path` returns `get_data_dir() / "unesp_grader.db"`; `get_uploads_dir() -> Path` returns `get_data_dir() / "uploads"`
-- [ ] `Repository` exposes `__init__(self, path: Path | None = None)` (defaulting to `get_db_path()`), `async connect()`, and `async close()`, plus an `asyncio.Lock` held by every write method
-- [ ] `connect()` creates the DB parent directory (`mkdir(parents=True, exist_ok=True)`), opens `aiosqlite.connect(path)`, and executes `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`; on POSIX it sets restrictive permissions (`0700` on the data dir, `0600` on the DB file) so exam data is not world-readable
-- [ ] `open_repository(path: Path | None = None)` async context manager yields a connected `Repository` and closes it on exit
-- [ ] `async check_database_ready() -> bool` defined: executes `SELECT 1` against the connection and returns `True` on success, `False` on any failure (the SQLite readiness probe consumed by 09-api's API-03)
-- [ ] Integration tests written (in `tests/test_repository.py`, real `aiosqlite` against a `tmp_path` file): 5 test cases — `get_db_path()` equals `get_data_dir() / "unesp_grader.db"`; `connect()` against `tmp_path/"sub"/"db.sqlite"` creates the `sub` directory and the DB file; after `connect()`, `PRAGMA journal_mode` reports `wal`; `check_database_ready()` returns `True` on a connected DB; on POSIX the data dir is `0700` and the DB file is `0600` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `src/db/__init__.py` empty package marker exists
+- [x] `get_data_dir() -> Path` returns `Path(platformdirs.user_data_dir("unesp-grader"))`
+- [x] `get_db_path() -> Path` returns `get_data_dir() / "unesp_grader.db"`; `get_uploads_dir() -> Path` returns `get_data_dir() / "uploads"`
+- [x] `Repository` exposes `__init__(self, path: Path | None = None)` (defaulting to `get_db_path()`), `async connect()`, and `async close()`, plus an `asyncio.Lock` held by every write method
+- [x] `connect()` creates the DB parent directory (`mkdir(parents=True, exist_ok=True)`), opens `aiosqlite.connect(path)`, and executes `PRAGMA journal_mode=WAL` and `PRAGMA foreign_keys=ON`; on POSIX it sets restrictive permissions (`0700` on the data dir, `0600` on the DB file) so exam data is not world-readable
+- [x] `open_repository(path: Path | None = None)` async context manager yields a connected `Repository` and closes it on exit
+- [x] `async check_database_ready() -> bool` defined: executes `SELECT 1` against the connection and returns `True` on success, `False` on any failure (the SQLite readiness probe consumed by 09-api's API-03)
+- [x] Integration tests written (in `tests/test_repository.py`, real `aiosqlite` against a `tmp_path` file): 5 test cases — `get_db_path()` equals `get_data_dir() / "unesp_grader.db"`; `connect()` against `tmp_path/"sub"/"db.sqlite"` creates the `sub` directory and the DB file; after `connect()`, `PRAGMA journal_mode` reports `wal`; `check_database_ready()` returns `True` on a connected DB; on POSIX the data dir is `0700` and the DB file is `0600` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
