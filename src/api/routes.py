@@ -283,3 +283,17 @@ async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationRe
         results=result.questions,
     )
     return EvaluationResponse(record_id=record_id, result=result)
+
+
+@router.get("/history", response_model=list[HistoryItem])
+async def list_history(request: Request) -> list[HistoryItem]:
+    """List past grading sessions newest-first."""
+    repository = await _get_repository(request)
+    return [
+        HistoryItem(
+            id=session.id,
+            created_at=session.created_at,
+            total_score=session.total_score,
+        )
+        for session in await repository.list_sessions()
+    ]

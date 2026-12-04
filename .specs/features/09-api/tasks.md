@@ -375,11 +375,11 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `@router.get("/history", response_model=list[HistoryItem])` returns sessions newest-first (mapped from `list_sessions()`)
-- [ ] An empty store returns `[]`
-- [ ] Integration tests written (in `tests/test_api_routes_history.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))` with `get_data_dir` monkeypatched to `tmp_path`): 2 test cases — two sessions list newest-first; an empty store returns `[]` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 2 test cases declared (no silent deletions)
+- [x] `@router.get("/history", response_model=list[HistoryItem])` returns sessions newest-first (mapped from `list_sessions()`)
+- [x] An empty store returns `[]`
+- [x] Integration tests written (in `tests/test_api_routes_history.py`, `TestClient(create_app(db_path=tmp, gateway_client=FakeClient))` with `get_data_dir` monkeypatched to `tmp_path`): 2 test cases — two sessions list newest-first; an empty store returns `[]` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 2 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
