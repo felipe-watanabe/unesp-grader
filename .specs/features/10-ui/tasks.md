@@ -320,12 +320,12 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] Statement rendered as a radio (**Texto** / **Arquivo** / **Já está na resposta**) with a conditional text area (text) or multi-file PDF/image uploader (file); "embedded" reuses the response step's checkbox
-- [ ] File mode: **Transcrever enunciado** calls `client.transcribe(document_type="statement", files=...)` and stores the `TranscriptionResponse` (with `questions`) in `st.session_state`
-- [ ] When the statement yields detected `questions`, a checklist renders one `st.checkbox` per question (label + `texto`), default-checked; the user confirms which to grade (UI-04)
-- [ ] If no question is confirmed, a pt-BR prompt asks the user to confirm at least one (evaluate disabled until then)
-- [ ] Every label, heading, and message is pt-BR
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Statement rendered as a radio (**Texto** / **Arquivo** / **Já está na resposta**) with a conditional text area (text) or multi-file PDF/image uploader (file); "embedded" reuses the response step's checkbox
+- [x] File mode: **Transcrever enunciado** calls `client.transcribe(document_type="statement", files=...)` and stores the `TranscriptionResponse` (with `questions`) in `st.session_state`
+- [x] When the statement yields detected `questions`, a checklist renders one `st.checkbox` per question (label + `texto`), default-checked; the user confirms which to grade (UI-04)
+- [x] If no question is confirmed, a pt-BR prompt asks the user to confirm at least one (evaluate disabled until then)
+- [x] Every label, heading, and message is pt-BR
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
