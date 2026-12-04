@@ -427,13 +427,13 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `@router.get("/history/{record_id}/export")` accepts `format: Literal["pdf", "md"]` and streams the report
-- [ ] Rebuilds `QuestionInput`s from the session (statement from `QuestionRecord.text`, `response_section`/`answer_key_section` from `QuestionRecord`, `max_score` from the matched `QuestionResult`) and calls `build_report_content(questions, result)`
-- [ ] `format=pdf` → `Response(media_type="application/pdf", content=render_pdf(...))`; `format=md` → `Response(media_type="text/markdown", content=render_markdown(...))`
-- [ ] An unsupported `format` → 400; an unknown `record_id` → 404
-- [ ] Integration tests written (in `tests/test_api_routes_export.py`, a session pre-seeded in `tmp_path`): 4 test cases — `format=pdf` → 200 with `application/pdf` and a `%PDF`-prefixed body; `format=md` → 200 with `text/markdown` and a non-empty body; `format=docx` → 400; unknown `record_id` → 404 — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `@router.get("/history/{record_id}/export")` accepts `format: Literal["pdf", "md"]` and streams the report
+- [x] Rebuilds `QuestionInput`s from the session (statement from `QuestionRecord.text`, `response_section`/`answer_key_section` from `QuestionRecord`, `max_score` from the matched `QuestionResult`) and calls `build_report_content(questions, result)`
+- [x] `format=pdf` → `Response(media_type="application/pdf", content=render_pdf(...))`; `format=md` → `Response(media_type="text/markdown", content=render_markdown(...))`
+- [x] An unsupported `format` → 400; an unknown `record_id` → 404
+- [x] Integration tests written (in `tests/test_api_routes_export.py`, a session pre-seeded in `tmp_path`): 4 test cases — `format=pdf` → 200 with `application/pdf` and a `%PDF`-prefixed body; `format=md` → 200 with `text/markdown` and a non-empty body; `format=docx` → 400; unknown `record_id` → 404 — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build

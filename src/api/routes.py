@@ -37,7 +37,7 @@ from src.pipeline.evaluator import (
     grade_questions,
 )
 from src.pipeline.questions import Question, detect_questions, match_sections
-from src.pipeline.transcriber import Transcription, resolve_ocr_model
+from src.pipeline.transcriber import resolve_ocr_model
 from src.pipeline.transcriber import transcribe as run_transcription
 from src.vision.preprocessor import (
     PREPROCESSOR_VERSION,
@@ -165,8 +165,7 @@ async def transcribe(
         await repository.put_cached_transcription(cache_key, transcription)
 
     stored_files = [
-        save_document_file(data, original_filename=filename)
-        for data, filename in original_files
+        save_document_file(data, original_filename=filename) for data, filename in original_files
     ]
     document_id = await repository.save_document(kind=document_type, files=stored_files)
 
@@ -224,8 +223,7 @@ async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationRe
             raise HTTPException(status_code=404, detail="Documento não encontrado.")
 
     questions = [
-        Question(label=question.label, texto=question.statement)
-        for question in payload.questions
+        Question(label=question.label, texto=question.statement) for question in payload.questions
     ]
     response_sections = match_sections(payload.response_transcription, questions)
     answer_key_sections = (
@@ -268,9 +266,7 @@ async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationRe
 
     record_id = await repository.create_session(
         response_document_id=response_document.id,
-        statement_document_id=(
-            statement_document.id if statement_document is not None else None
-        ),
+        statement_document_id=(statement_document.id if statement_document is not None else None),
         answer_key_document_id=(
             answer_key_document.id if answer_key_document is not None else None
         ),
@@ -345,3 +341,38 @@ async def get_history(record_id: int, request: Request) -> HistoryRecord:
     if session is None:
         raise HTTPException(status_code=404, detail="Registro não encontrado.")
     return _history_record(session)
+
+
+@router.get("/history/{record_id}/export")
+async def export_record(
+    record_id: int,
+    request: Request,
+    format: Literal["pdf", "md"],
+) -> Response:
+    """Stream a PDF or Markdown report for one grading session."""
+    repository = await _get_repository(request)
+    session = await repository.get_session(record_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Registro não encontrado.")
+
+    results_by_label = {result.label: result for result in session.results}
+    question_inputs = [
+        QuestionInput(
+            label=record.label,
+            statement=record.text,
+            response_section=record.response_section,
+            answer_key_section=record.answer_key_section,
+            max_score=results_by_label[record.label].max_score,
+        )
+        for record in session.questions
+    ]
+    result = EvaluationResult(
+        questions=session.results,
+        total_score=sum(question_result.score for question_result in session.results),
+        total_max_score=sum(question_result.max_score for question_result in session.results),
+    )
+    content = build_report_content(questions=question_inputs, result=result)
+
+    if format == "pdf":
+        return Response(content=render_pdf(content), media_type="application/pdf")
+    return Response(content=render_markdown(content), media_type="text/markdown")

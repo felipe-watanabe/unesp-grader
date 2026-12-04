@@ -181,9 +181,7 @@ def test_zero_max_score_is_rejected(client: TestClient, db_path: Path) -> None:
     assert response.json()["detail"] == "Informe a pontuação máxima da questão."
 
 
-def test_answer_key_with_wrong_document_kind_is_rejected(
-    client: TestClient, db_path: Path
-) -> None:
+def test_answer_key_with_wrong_document_kind_is_rejected(client: TestClient, db_path: Path) -> None:
     """API-11: a key reference whose document is not an answer key is rejected."""
     response_document_id = _seed_document(db_path, "response")
     not_a_key_id = _seed_document(db_path, "response", filename="sem-gabarito.png")
@@ -206,9 +204,7 @@ def test_uploaded_answer_key_sets_the_uploaded_key_source(
 ) -> None:
     """API-09: a provided answer key is graded against the uploaded key."""
     response_document_id = _seed_document(db_path, "response")
-    answer_key_document_id = _seed_document(
-        db_path, "answer_key", filename="gabarito.png"
-    )
+    answer_key_document_id = _seed_document(db_path, "answer_key", filename="gabarito.png")
 
     response = client.post(
         "/api/v1/evaluate",
