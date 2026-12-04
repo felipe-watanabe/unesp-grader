@@ -1,0 +1,7 @@
+local-docs
+
+.env
+
+node_modules
+
+.ai-jail
