@@ -229,14 +229,14 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `HOST = "127.0.0.1"` and `PORT = 8000` module constants defined (never `0.0.0.0`)
-- [ ] `MAX_BODY_BYTES = 50 * 1024 * 1024` and `REQUEST_TIMEOUT_SECONDS = 300.0` module constants defined
-- [ ] `ImageValidationError(Exception)` defined with a clear pt-BR message
-- [ ] `validate_image_dimensions(data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION) -> None` defined for **image** files: opens `data` via `PIL.Image.open`, guards against `Image.DecompressionBombError`/`DecompressionBombWarning`, and raises `ImageValidationError` when the largest dimension exceeds `max_dimension` or the bytes cannot be decoded as an image (PDFs are validated separately by `04-vision`'s `rasterize_pdf` page-dimension cap)
-- [ ] `Image.MAX_IMAGE_PIXELS` is set (guarded) so decompression bombs are rejected before any resize/rasterize
-- [ ] Unit tests written (in `tests/test_api_safety.py`, Pillow-generated fixtures): 6 test cases — `HOST == "127.0.0.1"` and `PORT == 8000`; `MAX_BODY_BYTES > 0` and `REQUEST_TIMEOUT_SECONDS > 0`; an in-cap image passes; an over-cap image raises `ImageValidationError`; non-image bytes raise `ImageValidationError`; a decompression bomb (monkeypatched low `Image.MAX_IMAGE_PIXELS`) raises `ImageValidationError` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `HOST = "127.0.0.1"` and `PORT = 8000` module constants defined (never `0.0.0.0`)
+- [x] `MAX_BODY_BYTES = 50 * 1024 * 1024` and `REQUEST_TIMEOUT_SECONDS = 300.0` module constants defined
+- [x] `ImageValidationError(Exception)` defined with a clear pt-BR message
+- [x] `validate_image_dimensions(data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION) -> None` defined for **image** files: opens `data` via `PIL.Image.open`, guards against `Image.DecompressionBombError`/`DecompressionBombWarning`, and raises `ImageValidationError` when the largest dimension exceeds `max_dimension` or the bytes cannot be decoded as an image (PDFs are validated separately by `04-vision`'s `rasterize_pdf` page-dimension cap)
+- [x] `Image.MAX_IMAGE_PIXELS` is set (guarded) so decompression bombs are rejected before any resize/rasterize
+- [x] Unit tests written (in `tests/test_api_safety.py`, Pillow-generated fixtures): 6 test cases — `HOST == "127.0.0.1"` and `PORT == 8000`; `MAX_BODY_BYTES > 0` and `REQUEST_TIMEOUT_SECONDS > 0`; an in-cap image passes; an over-cap image raises `ImageValidationError`; non-image bytes raise `ImageValidationError`; a decompression bomb (monkeypatched low `Image.MAX_IMAGE_PIXELS`) raises `ImageValidationError` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
