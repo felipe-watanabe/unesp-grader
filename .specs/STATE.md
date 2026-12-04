@@ -58,12 +58,12 @@
 
 ## Handoff
 
-- **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute COMPLETE — all 10 features implemented, tested, and verified PASS.
-- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export, 09-api, 10-ui committed + Verifier PASS. 10-ui (52 unit tests: wire-mirror dataclasses, `ApiClient` wrapper, `filter_empty_lines`, Streamlit app, import-boundary ast test).
+- **Feature**: 11 features (`.specs/features/01-…-11-*/`)
+- **Phase / Task**: Execute COMPLETE — all features implemented, tested, and verified PASS.
+- **Completed**: 01-platform … 10-ui, plus 11-logging committed + Verifier PASS. 11-logging (38 unit tests: `LOG_LEVEL` config, log path/level helpers, secret redaction filter, rotating file handler with fallback, CLI subprocess capture + startup notification naming the log file, UI log-path error message).
 - **In-progress** (file:line): none.
-- **Test execution**: green — 406 tests (333 unit + 73 integration), ruff clean.
-- **Next step**: none (MVP build order 01→10 complete). Optional follow-ups: cross-OS PDF byte-identity acceptance (08), UAT, `README`/docs polish.
+- **Test execution**: green — 444 tests (371 unit + 73 integration), ruff + mypy clean.
+- **Next step**: none (MVP build order 01→10 complete; 11-logging is the first post-MVP feature). Optional follow-ups: cross-OS PDF byte-identity acceptance (08), UAT, README/docs polish.
 - **Blockers**: none
 - **Uncommitted files**: none (tree clean)
 - **Branch**: main
