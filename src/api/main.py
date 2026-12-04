@@ -44,9 +44,7 @@ class ImageValidationError(Exception):
     """Raised when an uploaded image is undecodable or exceeds the safety cap."""
 
 
-def validate_image_dimensions(
-    data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION
-) -> None:
+def validate_image_dimensions(data: bytes, *, max_dimension: int = MAX_UPLOAD_DIMENSION) -> None:
     """Reject undecodable images and images wider/taller than ``max_dimension``.
 
     Decompression bombs are surfaced by Pillow as a warning (above
@@ -84,9 +82,7 @@ class BodySizeLimitMiddleware:
                 except ValueError:
                     break
                 if length > MAX_BODY_BYTES:
-                    response = JSONResponse(
-                        {"detail": "Arquivo muito grande."}, status_code=413
-                    )
+                    response = JSONResponse({"detail": "Arquivo muito grande."}, status_code=413)
                     await response(scope, receive, send)
                     return
                 break
@@ -115,9 +111,7 @@ async def _validation_error_handler(request: Request, exc: Exception) -> JSONRes
 
 def _request_validation_detail(exc: RequestValidationError) -> str:
     """Pick a pt-BR message for the invalid field, defaulting to a generic one."""
-    locations = {
-        str(part) for error in exc.errors() for part in error.get("loc", ())
-    }
+    locations = {str(part) for error in exc.errors() for part in error.get("loc", ())}
     if "max_score" in locations:
         return "Informe a pontuação máxima da questão."
     if "format" in locations:
