@@ -138,6 +138,33 @@ def test_main_terminates_backend_and_exits_nonzero_when_health_times_out(
     browser.assert_not_called()
 
 
+def test_main_surfaces_error_and_exits_nonzero_when_ui_port_is_in_use(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    api = make_process_mock()
+    popen = Mock(return_value=api)
+    browser = Mock()
+    probe = Mock()
+    probe.__enter__.return_value.bind.side_effect = OSError("address already in use")
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli.socket, "socket", Mock(return_value=probe))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli.webbrowser, "open", browser)
+    caplog.set_level(logging.ERROR)
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([])
+
+    assert excinfo.value.code != 0
+    probe.__enter__.return_value.bind.assert_called_once_with((cli.UI_HOST, cli.UI_PORT))
+    api.terminate.assert_called_once()
+    assert popen.call_count == 1
+    browser.assert_not_called()
+    messages = [record.getMessage() for record in caplog.records]
+    assert any(f"A porta {cli.UI_PORT}" in message for message in messages)
+
+
 def test_main_logs_warning_and_continues_when_browser_fails(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,

@@ -189,9 +189,9 @@ T8 -> T9
 - [x] `main()` starts the FastAPI server on `127.0.0.1:8000` via `uvicorn` subprocess and polls `GET /api/v1/health` until HTTP 200
 - [x] After healthy, `main()` starts Streamlit on `127.0.0.1:8501` and opens `http://127.0.0.1:8501` via `webbrowser`
 - [x] On SIGINT/SIGTERM, `main()` terminates both child processes and exits cleanly
-- [x] Unit tests written covering each Done-when criterion plus edge cases (health timeout, browser failure) - compile, not executed
+- [x] Unit tests written covering each Done-when criterion plus edge cases (health timeout, browser failure, UI port already in use) - compile, not executed
 - [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [x] Test count: 6 test cases declared (no silent deletions)
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -262,7 +262,7 @@ T8 -> T9
 **Done when**:
 
 - [x] `pytest -q -m "not integration"` exits 0
-- [x] Executed count matches the sum of unit tests authored in dev phases (14 declared, no deletions or skips)
+- [x] Executed count matches the sum of unit tests authored in dev phases (15 declared, no deletions or skips)
 - [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -284,7 +284,7 @@ T8 -> T9
 **Done when**:
 
 - [x] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [x] Executed count = 14 (total authored across dev tasks); every skip justified
+- [x] Executed count = 15 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

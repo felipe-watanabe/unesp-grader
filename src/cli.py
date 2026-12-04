@@ -7,6 +7,7 @@ import atexit
 import getpass
 import logging
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -95,6 +96,16 @@ def _wait_healthy(url: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> None:
         time.sleep(HEALTH_POLL_INTERVAL_SECONDS)
 
 
+def _port_in_use(host: str, port: int) -> bool:
+    """Return True when a socket cannot bind to the given address."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        try:
+            probe.bind((host, port))
+        except OSError:
+            return True
+    return False
+
+
 def _open_browser(url: str) -> None:
     """Open the UI in the default browser, logging a warning if that fails."""
     try:
@@ -176,6 +187,14 @@ def _launch_app() -> None:
         logger.error("O backend não ficou pronto em 30 segundos; encerrando a aplicação.")
         _shutdown()
         raise SystemExit(1) from None
+    if _port_in_use(UI_HOST, UI_PORT):
+        logger.error(
+            "A porta %d já está em uso em %s; encerre o processo que a ocupa e tente novamente.",
+            UI_PORT,
+            UI_HOST,
+        )
+        _shutdown()
+        raise SystemExit(1)
     _ui_process = _start_ui()
     _open_browser(UI_URL)
     _wait_for_shutdown()
