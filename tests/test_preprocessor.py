@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 
 import numpy as np
@@ -10,6 +11,7 @@ from PIL import Image
 from src.vision.preprocessor import (
     PREPROCESSOR_VERSION,
     apply_clahe,
+    image_to_data_url,
     normalize_image,
     resize_longest_edge,
 )
@@ -36,6 +38,11 @@ def _jpeg_with_orientation(size: tuple[int, int], orientation: int) -> Image.Ima
     Image.new("RGB", size, "white").save(buffer, format="JPEG", exif=exif)
     buffer.seek(0)
     return Image.open(buffer)
+
+
+def _reopen_data_url(url: str) -> Image.Image:
+    payload = base64.b64decode(url.split(",", 1)[1])
+    return Image.open(io.BytesIO(payload))
 
 
 def test_oversized_portrait_is_resized_to_2048_longest_edge() -> None:
@@ -167,3 +174,50 @@ def test_enhanced_is_a_grayscale_clahe_derivative_of_the_same_size() -> None:
     assert result.enhanced.mode == "L"
     assert result.enhanced.size == result.original.size == (200, 100)
     assert _histogram_spread(result.enhanced) > _histogram_spread(result.original)
+
+
+def test_data_url_defaults_to_png_prefix() -> None:
+    """VIS-04: the default encoding is a PNG data URL."""
+    url = image_to_data_url(_rgb_image((16, 12)))
+
+    assert url.startswith("data:image/png;base64,")
+
+
+def test_png_data_url_round_trips_colour_pixels() -> None:
+    """VIS-04: the PNG payload decodes back to the same size and pixels."""
+    image = Image.new("RGB", (40, 30), (10, 120, 200))
+
+    reopened = _reopen_data_url(image_to_data_url(image))
+
+    assert reopened.format == "PNG"
+    assert reopened.size == (40, 30)
+    assert reopened.convert("RGB").tobytes() == image.convert("RGB").tobytes()
+
+
+def test_png_data_url_round_trips_grayscale_image() -> None:
+    """VIS-04: a grayscale "L" image reopens as "L" with identical pixels."""
+    image = _low_contrast_gradient((32, 16))
+
+    reopened = _reopen_data_url(image_to_data_url(image))
+
+    assert reopened.mode == "L"
+    assert reopened.tobytes() == image.tobytes()
+
+
+def test_jpeg_format_yields_jpeg_prefix_and_decodable_payload() -> None:
+    """VIS-04: format="JPEG" emits the jpeg prefix and a decodable JPEG."""
+    image = _rgb_image((64, 48))
+
+    url = image_to_data_url(image, format="JPEG")
+
+    assert url.startswith("data:image/jpeg;base64,")
+    reopened = _reopen_data_url(url)
+    assert reopened.format == "JPEG"
+    assert reopened.size == (64, 48)
+
+
+def test_data_url_is_deterministic() -> None:
+    """Success criteria: the same image yields an identical data-URL string."""
+    image = _rgb_image((24, 18))
+
+    assert image_to_data_url(image) == image_to_data_url(image)

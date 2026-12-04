@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import io
 from dataclasses import dataclass
 
 import cv2
@@ -58,3 +60,11 @@ def normalize_image(
     """Normalize orientation and size, and derive a CLAHE-enhanced grayscale copy."""
     original = resize_longest_edge(ImageOps.exif_transpose(image), max_edge=max_edge)
     return ProcessedImage(original=original, enhanced=apply_clahe(original))
+
+
+def image_to_data_url(image: Image.Image, *, format: str = "PNG") -> str:
+    """Encode ``image`` as a Base64 data URL in ``format`` (PNG by default)."""
+    buffer = io.BytesIO()
+    image.save(buffer, format=format)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return f"data:image/{format.lower()};base64,{encoded}"

@@ -187,13 +187,13 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `image_to_data_url(image: Image.Image, *, format: str = "PNG") -> str` writes the image to an in-memory buffer and returns `f"data:image/{format.lower()};base64,{b64}"`
-- [ ] Default format PNG; JPEG is honoured when `format="JPEG"` (yields the `data:image/jpeg;base64,` prefix)
-- [ ] Encodes both a colour (`"RGB"`) image and a grayscale (`"L"`) image correctly
-- [ ] Deterministic: the same image yields an identical data-URL string
-- [ ] Unit tests written (in `tests/test_preprocessor.py`): 5 test cases — returns a string with the `data:image/png;base64,` prefix; colour base64 payload decodes to a PNG that Pillow reopens with identical size/pixels; grayscale `"L"` image decodes and reopens as `"L"`; `format="JPEG"` → `data:image/jpeg;base64,` prefix and a decodable JPEG; deterministic across two calls — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `image_to_data_url(image: Image.Image, *, format: str = "PNG") -> str` writes the image to an in-memory buffer and returns `f"data:image/{format.lower()};base64,{b64}"`
+- [x] Default format PNG; JPEG is honoured when `format="JPEG"` (yields the `data:image/jpeg;base64,` prefix)
+- [x] Encodes both a colour (`"RGB"`) image and a grayscale (`"L"`) image correctly
+- [x] Deterministic: the same image yields an identical data-URL string
+- [x] Unit tests written (in `tests/test_preprocessor.py`): 5 test cases — returns a string with the `data:image/png;base64,` prefix; colour base64 payload decodes to a PNG that Pillow reopens with identical size/pixels; grayscale `"L"` image decodes and reopens as `"L"`; `format="JPEG"` → `data:image/jpeg;base64,` prefix and a decodable JPEG; deterministic across two calls — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
