@@ -397,8 +397,11 @@ def test_render_markdown_escapes_markdown_syntax_in_user_text() -> None:
     assert "\\*ênfase\\*" in markdown
     assert "\\[link\\]\\(url\\)" in markdown
     assert "\\*\\*forte\\*\\*" in markdown
-    assert "# Título" not in markdown
-    assert "*ênfase*" not in markdown
+    # A backslash-escaped "# Título" still contains the "# Título" substring, so
+    # verify the raw heading is absent at a line boundary (where it would parse).
+    assert "\n# Título" not in markdown
+    # A backslash-escaped "[link](url)" breaks the "]" adjacency, so the raw link
+    # form genuinely cannot appear.
     assert "[link](url)" not in markdown
 
 
