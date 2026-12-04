@@ -7,6 +7,7 @@ handler here and pipes the FastAPI/Streamlit subprocess output through it.
 from __future__ import annotations
 
 import logging
+import logging.handlers
 import re
 from collections.abc import Iterable
 from pathlib import Path
@@ -67,3 +68,69 @@ class SecretRedactionFilter(logging.Filter):
         record.msg = redact_text(record.getMessage(), self._secrets)
         record.args = ()
         return True
+
+
+class _AppFileHandler(logging.handlers.RotatingFileHandler):
+    """Marker subclass so ``configure_logging`` can remove its own file handler."""
+
+
+class _AppStderrHandler(logging.StreamHandler):
+    """Marker subclass for the console handler installed by ``configure_logging``."""
+
+
+logger = logging.getLogger(__name__)
+
+
+def _remove_app_handlers(root: logging.Logger) -> None:
+    """Remove any handlers installed by a prior ``configure_logging`` call."""
+    for handler in list(root.handlers):
+        if isinstance(handler, (_AppFileHandler, _AppStderrHandler)):
+            root.removeHandler(handler)
+            handler.close()
+
+
+def configure_logging(
+    log_path: Path | None = None,
+    *,
+    level: int = logging.INFO,
+    secrets: Iterable[str] = (),
+) -> Path | None:
+    """Install a rotating file handler on the root logger and return its path.
+
+    A stderr handler at ``WARNING`` keeps warnings and errors visible on the
+    console. Returns ``None`` when the log directory cannot be created, leaving
+    logging to the console only.
+    """
+    path = log_path or get_log_path()
+    root = logging.getLogger()
+    _remove_app_handlers(root)
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file_handler = _AppFileHandler(
+            path,
+            maxBytes=MAX_LOG_BYTES,
+            backupCount=BACKUP_COUNT,
+            encoding="utf-8",
+        )
+    except OSError:
+        logger.warning(
+            "Não foi possível criar o arquivo de log em %s; "
+            "os logs serão exibidos apenas no terminal.",
+            path,
+        )
+        return None
+
+    redact = SecretRedactionFilter(secrets)
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+    file_handler.setLevel(level)
+    file_handler.setFormatter(formatter)
+    file_handler.addFilter(redact)
+    root.setLevel(level)
+    root.addHandler(file_handler)
+
+    stderr_handler = _AppStderrHandler()
+    stderr_handler.setLevel(logging.WARNING)
+    stderr_handler.addFilter(redact)
+    root.addHandler(stderr_handler)
+    return path

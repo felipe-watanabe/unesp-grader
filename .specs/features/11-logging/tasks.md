@@ -192,15 +192,15 @@ T9 → T10
 
 **Done when**:
 
-- [ ] Creates the parent dir and the log file on first write (missing-file edge case)
-- [ ] Returns the resolved `Path` and writes records to it at the given `level`
-- [ ] Re-configuration removes any prior marker handler (idempotent — no duplicate lines)
-- [ ] Rotation: after exceeding `MAX_LOG_BYTES` (monkeypatched small in tests), backups appear and the oldest is pruned beyond `BACKUP_COUNT`
-- [ ] A secret passed via `secrets=` is masked in the emitted record
-- [ ] Unwritable dir returns `None` and does not crash (logs a pt-BR warning)
-- [ ] Unit tests written for every Done-when criterion and listed edge case
-- [ ] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
-- [ ] Test count: 8 test cases declared
+- [x] Creates the parent dir and the log file on first write (missing-file edge case)
+- [x] Returns the resolved `Path` and writes records to it at the given `level`
+- [x] Re-configuration removes any prior marker handler (idempotent — no duplicate lines)
+- [x] Rotation: after exceeding `MAX_LOG_BYTES` (monkeypatched small in tests), backups appear and the oldest is pruned beyond `BACKUP_COUNT`
+- [x] A secret passed via `secrets=` is masked in the emitted record
+- [x] Unwritable dir returns `None` and does not crash (logs a pt-BR warning)
+- [x] Unit tests written for every Done-when criterion and listed edge case
+- [x] Build gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests && uv run pytest --collect-only -q`
+- [x] Test count: 8 test cases declared
 
 **Tests**: unit
 **Gate**: build
