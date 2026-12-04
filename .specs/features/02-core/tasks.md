@@ -131,14 +131,14 @@ T4 -> T5
 
 **Done when**:
 
-- [ ] `SECRET_SERVICE = "unesp-grader"` and `resolve_secret(name: str) -> str` implemented
-- [ ] Resolution order: `keyring.get_password(SECRET_SERVICE, name)` first; on `keyring.errors.NoKeyringError` or an empty/missing entry, fall back to `getattr(get_settings(), name)`
-- [ ] `SecretNotFoundError` raised (pt-BR message naming the missing variable) when both keyring and `.env` are empty
-- [ ] The secret value is never logged; it is returned only to the caller
-- [ ] `keyring_backend_status() -> str` implemented: returns `"keyring"` when an OS keyring backend is available (`keyring.get_keyring()` succeeds) and `"env"` otherwise (on `keyring.errors.KeyringError`); never reads or returns a secret value
-- [ ] Unit tests written (in `tests/test_secrets.py`, mocking `keyring.get_password`/`keyring.get_keyring` via `monkeypatch`): 6 test cases — keyring wins over `.env`; `NoKeyringError` → `.env`; keyring entry missing → `.env`; empty everywhere → named error; empty keyring value treated as missing; `keyring_backend_status()` returns `"keyring"`/`"env"` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `SECRET_SERVICE = "unesp-grader"` and `resolve_secret(name: str) -> str` implemented
+- [x] Resolution order: `keyring.get_password(SECRET_SERVICE, name)` first; on `keyring.errors.NoKeyringError` or an empty/missing entry, fall back to `getattr(get_settings(), name)`
+- [x] `SecretNotFoundError` raised (pt-BR message naming the missing variable) when both keyring and `.env` are empty
+- [x] The secret value is never logged; it is returned only to the caller
+- [x] `keyring_backend_status() -> str` implemented: returns `"keyring"` when an OS keyring backend is available (`keyring.get_keyring()` succeeds) and `"env"` otherwise (on `keyring.errors.KeyringError`); never reads or returns a secret value
+- [x] Unit tests written (in `tests/test_secrets.py`, mocking `keyring.get_password`/`keyring.get_keyring` via `monkeypatch`): 6 test cases — keyring wins over `.env`; `NoKeyringError` → `.env`; keyring entry missing → `.env`; empty everywhere → named error; empty keyring value treated as missing; `keyring_backend_status()` returns `"keyring"`/`"env"` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
