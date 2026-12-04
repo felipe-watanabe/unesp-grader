@@ -20,6 +20,7 @@ CORE01_ENV_VARS = (
     "ESSAY_GRADER_MODEL",
     "STEM_GRADER_MODEL",
     "OCR_MODEL_FALLBACKS",
+    "LOG_LEVEL",
 )
 
 
@@ -102,6 +103,31 @@ def test_get_settings_returns_cached_instance(monkeypatch: pytest.MonkeyPatch) -
     second = config.get_settings()
 
     assert first is second
+
+
+def test_log_level_defaults_to_info() -> None:
+    """LOG-09: the log level defaults to INFO when nothing is configured."""
+    settings = Settings()
+
+    assert settings.log_level == "INFO"
+
+
+def test_log_level_reads_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LOG-09: the LOG_LEVEL environment variable overrides the default."""
+    monkeypatch.setenv("LOG_LEVEL", "DEBUG")
+
+    settings = Settings()
+
+    assert settings.log_level == "DEBUG"
+
+
+def test_log_level_reads_from_env_file(tmp_path: Path) -> None:
+    """LOG-09: the level is read from a ``.env`` file in the working directory."""
+    (tmp_path / ".env").write_text("LOG_LEVEL=WARNING\n", encoding="utf-8")
+
+    settings = Settings()
+
+    assert settings.log_level == "WARNING"
 
 
 def test_ocr_model_fallbacks_parses_into_list() -> None:

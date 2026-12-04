@@ -15,8 +15,8 @@ logger = logging.getLogger(__name__)
 class Settings(BaseSettings):
     """Runtime configuration sourced from environment variables and ``.env``.
 
-    Every field defaults to an empty string: model slugs, provider endpoints,
-    and credentials are configuration-driven, never hardcoded.
+    Model slugs, provider endpoints, and credentials are configuration-driven and
+    default to empty strings; ``log_level`` defaults to ``"INFO"``.
     """
 
     model_config = SettingsConfigDict(
@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     essay_grader_model: str = ""
     stem_grader_model: str = ""
     ocr_model_fallbacks: str = ""
+    log_level: str = "INFO"
 
     @property
     def ocr_model_fallback_list(self) -> list[str]:
