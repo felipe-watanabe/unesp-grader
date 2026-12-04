@@ -237,11 +237,11 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] Child processes on Windows are spawned with `CREATE_NEW_PROCESS_GROUP` and terminated via `terminate()`/`kill()`
-- [ ] An `atexit` handler terminates children as a backstop on abnormal exit
-- [ ] Unit tests written covering the lifecycle criteria - compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] Child processes on Windows are spawned with `CREATE_NEW_PROCESS_GROUP` and terminated via `terminate()`/`kill()`
+- [x] An `atexit` handler terminates children as a backstop on abnormal exit
+- [x] Unit tests written covering the lifecycle criteria - compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

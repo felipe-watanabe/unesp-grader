@@ -265,3 +265,78 @@ def test_set_secrets_never_prints_credential_values(
         assert secret not in captured.err
     assert prompts.call_count == 3
     input_mock.assert_not_called()
+
+
+def test_windows_startup_uses_new_process_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    monkeypatch.setattr(cli.subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200, raising=False)
+    popen = Mock(return_value=make_process_mock())
+    monkeypatch.setattr(subprocess, "Popen", popen)
+
+    cli._start_api()
+    cli._start_ui()
+
+    assert popen.call_count == 2
+    assert all(call.kwargs["creationflags"] == 0x200 for call in popen.call_args_list)
+
+
+def test_shutdown_terminates_and_kills_both_children_on_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "win32")
+    api = make_process_mock()
+    ui = make_process_mock()
+    monkeypatch.setattr(cli, "_api_process", api)
+    monkeypatch.setattr(cli, "_ui_process", ui)
+
+    cli._shutdown()
+
+    api.terminate.assert_called_once_with()
+    ui.terminate.assert_called_once_with()
+    api.kill.assert_called_once_with()
+    ui.kill.assert_called_once_with()
+    assert cli._api_process is None
+    assert cli._ui_process is None
+
+
+def test_atexit_backstop_terminates_running_children(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    registered: list[Callable[[], None]] = []
+    monkeypatch.setattr(cli.atexit, "register", registered.append)
+    monkeypatch.setattr(cli.signal, "signal", Mock())
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli, "_open_browser", Mock())
+    monkeypatch.setattr(
+        subprocess,
+        "Popen",
+        Mock(side_effect=[make_process_mock(), make_process_mock()]),
+    )
+
+    cli.main([])
+
+    assert cli._shutdown in registered
+    api = make_process_mock()
+    ui = make_process_mock()
+    monkeypatch.setattr(cli, "_api_process", api)
+    monkeypatch.setattr(cli, "_ui_process", ui)
+
+    registered[-1]()
+
+    api.terminate.assert_called_once_with()
+    ui.terminate.assert_called_once_with()
+
+
+def test_posix_startup_does_not_use_new_process_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli.sys, "platform", "linux")
+    popen = Mock(return_value=make_process_mock())
+    monkeypatch.setattr(subprocess, "Popen", popen)
+
+    cli._start_api()
+    cli._start_ui()
+
+    assert popen.call_count == 2
+    assert all("creationflags" not in call.kwargs for call in popen.call_args_list)
