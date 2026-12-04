@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 10,
+  "next_id": 11,
   "lessons": [
     {
       "id": "L-001",
@@ -166,6 +166,24 @@
       ],
       "created": "2026-12-04T13:36:03Z",
       "last_seen": "2026-12-04T13:36:03Z"
+    },
+    {
+      "id": "L-010",
+      "key": "surviving_mutant::a redaction filter with overlapping rules header regex and bearer regex needs a test value that only the header rule matches so removing that branch fails its own test",
+      "text": "A redaction filter with overlapping rules (header regex and Bearer regex) needs a test value that only the header rule matches, so removing that branch fails its own test.",
+      "signal": "surviving_mutant",
+      "scope": "src/core/logging.py",
+      "status": "candidate",
+      "features": [
+        "11-logging"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/core/logging.py:44 (src/core/logging.py)"
+      ],
+      "created": "2026-12-04T15:42:07Z",
+      "last_seen": "2026-12-04T15:42:07Z"
     }
   ]
 }

@@ -82,15 +82,15 @@ When the app fails, there is no on-disk log to send back for debugging: only `sr
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| LOG-01 | P1: Local Rotating Log File | Tasks | In Tasks |
-| LOG-02 | P1: Local Rotating Log File | Tasks | In Tasks |
-| LOG-03 | P1: Local Rotating Log File | Tasks | In Tasks |
-| LOG-04 | P1: Error Notification with Log Path | Tasks | In Tasks |
-| LOG-05 | P1: Error Notification with Log Path | Tasks | In Tasks |
-| LOG-06 | Edge case: unwritable log dir | Tasks | In Tasks |
-| LOG-07 | Edge case: missing log file | Tasks | In Tasks |
-| LOG-08 | Edge case: rotation overflow | Tasks | In Tasks |
-| LOG-09 | P1: Local Rotating Log File | Tasks | In Tasks |
+| LOG-01 | P1: Local Rotating Log File | Execute | Verified |
+| LOG-02 | P1: Local Rotating Log File | Execute | Verified |
+| LOG-03 | P1: Local Rotating Log File | Execute | Verified |
+| LOG-04 | P1: Error Notification with Log Path | Execute | Verified |
+| LOG-05 | P1: Error Notification with Log Path | Execute | Verified |
+| LOG-06 | Edge case: unwritable log dir | Execute | Verified |
+| LOG-07 | Edge case: missing log file | Execute | Verified |
+| LOG-08 | Edge case: rotation overflow | Execute | Verified |
+| LOG-09 | P1: Local Rotating Log File | Execute | Verified |
 
 **Coverage:** 9 total, 9 mapped to tasks, 0 unmapped
 

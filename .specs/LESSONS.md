@@ -68,6 +68,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: tests/test_report.py:463 (export)
 - last seen: 2026-12-04T13:36:03Z
 
+### L-010 - A redaction filter with overlapping rules (header regex and Bearer regex) needs a test value that only the header rule matches, so removing that branch fails its own test.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `src/core/logging.py` · harmful: 0
+- features: 11-logging
+- evidence: src/core/logging.py:44 (src/core/logging.py)
+- last seen: 2026-12-04T15:42:07Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.
