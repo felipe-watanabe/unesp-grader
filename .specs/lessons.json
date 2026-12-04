@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "promote_threshold": 2,
+  "window_days": 45,
+  "quarantine_threshold": 2,
+  "next_id": 3,
+  "lessons": [
+    {
+      "id": "L-001",
+      "key": "surviving_mutant::a test exercising a timeout threshold must encode the exact boundary in its clock fixture so an off by one in the configured value fails the test",
+      "text": "A test exercising a timeout threshold must encode the exact boundary in its clock fixture so an off-by-one in the configured value fails the test.",
+      "signal": "surviving_mutant",
+      "scope": "tests/test_cli.py",
+      "status": "candidate",
+      "features": [
+        "01-platform"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "src/cli.py:27 (HEALTH_TIMEOUT_SECONDS 30 -> 31) (tests/test_cli.py)"
+      ],
+      "created": "2026-12-04T00:22:03Z",
+      "last_seen": "2026-12-04T00:22:03Z"
+    },
+    {
+      "id": "L-002",
+      "key": "ac_gap::a process orchestrator that launches child servers must detect child startup or bind failure and surface a clear error instead of continuing",
+      "text": "A process orchestrator that launches child servers must detect child startup or bind failure and surface a clear error instead of continuing.",
+      "signal": "ac_gap",
+      "scope": "src/cli.py",
+      "status": "candidate",
+      "features": [
+        "01-platform"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        ".specs/features/01-platform/spec.md:76 (src/cli.py)"
+      ],
+      "created": "2026-12-04T00:22:10Z",
+      "last_seen": "2026-12-04T00:22:10Z"
+    }
+  ]
+}

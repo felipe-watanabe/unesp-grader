@@ -37,11 +37,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Specify + Design + Tasks complete; Execute not started
-- **Completed**: `spec.md` for all 10; `design.md` for 01-platform, 03-gateway, 06-evaluation, 09-api, 10-ui; `tasks.md` for all 10 — all validated (0 errors)
+- **Phase / Task**: Execute in progress — 01-platform complete (verified PASS); 02-core next
+- **Completed**: 01-platform T1–T9 committed + Verifier PASS (15/15 tests, 9/9 mutants); spec/design/tasks for all 10 validated
 - **In-progress** (file:line): none
-- **Test execution**: not started
-- **Next step**: Begin Execute with `01-platform` Phase 1 (scaffolding), one atomic commit per task
+- **Test execution**: 01-platform green (15/15 unit tests)
+- **Next step**: Begin 02-core Execute (Phase 1: core config & secrets)
 - **Blockers**: none
-- **Uncommitted files**: `README.md`, `AGENTS.md`, `.specs/**`, `local-docs/user-flow.md` (gitignored)
+- **Uncommitted files**: none (committing validation.md + lessons now)
 - **Branch**: main
