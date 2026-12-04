@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import os
 import re
+from pathlib import Path
 from typing import Any
 
 import httpx
+import platformdirs
 
 from src.ui.models import (
     EvaluationRequest,
@@ -30,7 +32,25 @@ UNREACHABLE_MESSAGE = (
 )
 GENERIC_ERROR_MESSAGE = "Ocorreu um erro inesperado."
 
+LOG_DIR_NAME = "logs"
+LOG_FILE_NAME = "unesp-grader.log"
+
 FilePayload = tuple[str, bytes, str]
+
+
+def get_log_path() -> Path:
+    """Return the local log file path, matching what the backend writes."""
+    return Path(platformdirs.user_data_dir("unesp-grader")) / LOG_DIR_NAME / LOG_FILE_NAME
+
+
+def generic_error_message(log_path: Path | None = None) -> str:
+    """Return the pt-BR unexpected-error message, naming the log file when known."""
+    if log_path is None:
+        return GENERIC_ERROR_MESSAGE
+    return (
+        "Ocorreu um erro inesperado. Detalhes foram salvos em "
+        f"{log_path} para envio ao suporte."
+    )
 
 
 class ApiError(Exception):

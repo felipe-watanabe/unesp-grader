@@ -279,12 +279,12 @@ T9 → T10
 
 **Done when**:
 
-- [ ] `get_log_path()` resolves the same path as `src.core.logging.get_log_path()` (cross-check test)
-- [ ] `generic_error_message(log_path)` is pt-BR and includes the path when supplied
-- [ ] `generic_error_message()` with no path equals `GENERIC_ERROR_MESSAGE`
-- [ ] Unit tests written for every Done-when criterion, including the backend cross-check
-- [ ] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
-- [ ] Test count: 5 test cases declared
+- [x] `get_log_path()` resolves the same path as `src.core.logging.get_log_path()` (cross-check test)
+- [x] `generic_error_message(log_path)` is pt-BR and includes the path when supplied
+- [x] `generic_error_message()` with no path equals `GENERIC_ERROR_MESSAGE`
+- [x] Unit tests written for every Done-when criterion, including the backend cross-check
+- [x] Compile gate passes: `uv run python -m compileall -q src tests && uv run mypy src tests`
+- [x] Test count: 5 test cases declared
 
 **Tests**: unit
 **Gate**: compile

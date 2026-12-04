@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
 
+from src.core.logging import get_log_path as backend_log_path
 from src.ui.api_client import (
     DEFAULT_API_BASE_URL,
     GENERIC_ERROR_MESSAGE,
@@ -14,6 +16,8 @@ from src.ui.api_client import (
     ApiClient,
     ApiError,
     filter_empty_lines,
+    generic_error_message,
+    get_log_path,
 )
 from src.ui.models import ConfirmedQuestion, EvaluationRequest, Line, Transcription
 
@@ -758,3 +762,38 @@ def test_export_report_400_raises_api_error_with_detail() -> None:
 
     assert excinfo.value.message == "Formato inválido. Use 'pdf' ou 'md'."
     client.close()
+
+
+def test_ui_log_path_matches_backend() -> None:
+    """LOG-04: the UI resolves the same log path the backend writes."""
+    assert get_log_path() == backend_log_path()
+
+
+def test_get_log_path_points_at_logs_dir() -> None:
+    """LOG-01/LOG-04: the path ends with ``logs/unesp-grader.log``."""
+    assert get_log_path().name == "unesp-grader.log"
+    assert get_log_path().parent.name == "logs"
+
+
+def test_generic_error_message_includes_path() -> None:
+    """LOG-04: the message includes the supplied log path."""
+    path = Path("/tmp/logs/unesp-grader.log")
+
+    message = generic_error_message(path)
+
+    assert str(path) in message
+
+
+def test_generic_error_message_without_path_is_constant() -> None:
+    """LOG-04: no path falls back to the bare generic message."""
+    assert generic_error_message() == GENERIC_ERROR_MESSAGE
+    assert generic_error_message(None) == GENERIC_ERROR_MESSAGE
+
+
+def test_generic_error_message_mentions_support() -> None:
+    """LOG-04: the path-bearing message tells the user where details were saved."""
+    message = generic_error_message(Path("/tmp/logs/unesp-grader.log"))
+
+    assert "Ocorreu um erro inesperado" in message
+    assert "Detalhes foram salvos" in message
+    assert "para envio ao suporte" in message
