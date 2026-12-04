@@ -58,8 +58,7 @@ def save_document_file(data: bytes, *, original_filename: str) -> StoredFile:
     size = _image_size(data)
     if size is not None and max(size) > MAX_UPLOAD_DIMENSION:
         raise DocumentTooLargeError(
-            f"O documento «{display_name}» excede o limite de "
-            f"{MAX_UPLOAD_DIMENSION} px por lado."
+            f"O documento «{display_name}» excede o limite de {MAX_UPLOAD_DIMENSION} px por lado."
         )
 
     digest = hashlib.sha256(data).hexdigest()
