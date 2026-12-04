@@ -123,16 +123,20 @@ def test_main_terminates_backend_and_exits_nonzero_when_health_times_out(
     api = make_process_mock()
     popen = Mock(return_value=api)
     browser = Mock()
+    health = Mock(return_value=Mock(status_code=503))
     monkeypatch.setattr(subprocess, "Popen", popen)
-    monkeypatch.setattr(cli.httpx, "get", Mock(return_value=Mock(status_code=503)))
+    monkeypatch.setattr(cli.httpx, "get", health)
     monkeypatch.setattr(cli.time, "sleep", Mock())
-    monkeypatch.setattr(cli.time, "monotonic", Mock(side_effect=[0.0, 31.0]))
+    # Deadline is set at 0.0; the poll survives 29.9s but gives up at exactly 30.0s.
+    # A 31s threshold would keep polling past 30.0s (extra call), so this pins 30s.
+    monkeypatch.setattr(cli.time, "monotonic", Mock(side_effect=[0.0, 29.9, 30.0, 40.0]))
     monkeypatch.setattr(cli.webbrowser, "open", browser)
 
     with pytest.raises(SystemExit) as excinfo:
         cli.main([])
 
     assert excinfo.value.code != 0
+    assert health.call_count == 2
     api.terminate.assert_called_once()
     assert popen.call_count == 1
     browser.assert_not_called()
