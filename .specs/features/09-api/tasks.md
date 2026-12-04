@@ -475,9 +475,9 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `pytest -q -m integration` exits 0
-- [ ] Executed count matches the 34 integration tests authored (4 + 7 + 8 + 7 + 2 + 2 + 4), no deletions or skips
-- [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
+- [x] `pytest -q -m integration` exits 0
+- [x] Executed count matches the 34 integration tests authored (4 + 7 + 8 + 7 + 2 + 2 + 4), no deletions or skips
+- [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
 **Gate**: test-full
@@ -497,8 +497,8 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 61 (total authored across dev tasks: 27 unit + 34 integration); every skip justified
+- [x] `pytest -q && ruff check . && ruff format --check .` exits 0
+- [x] Executed count = 61 (total authored across dev tasks: 27 unit + 34 integration); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
