@@ -90,13 +90,13 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `pyproject.toml` declares Python 3.12+ and `[project.scripts] unesp-grader = "src.cli:main"`
-- [ ] Dependencies list: fastapi, uvicorn, pydantic, pydantic-settings, openai, httpx, streamlit, pillow, opencv-python-headless, fpdf2, aiosqlite, keyring, tenacity, platformdirs, pymupdf, python-multipart
-- [ ] Dev dependencies in a `[dependency-groups]` dev group: pytest, pytest-asyncio, mypy, ruff
-- [ ] `[tool.pytest.ini_options]` registers `markers = ["integration"]` and `asyncio_mode = "auto"`
-- [ ] `[tool.mypy]` and `[tool.ruff]` sections present
-- [ ] `src/__init__.py` and `tests/__init__.py` exist
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] `pyproject.toml` declares Python 3.12+ and `[project.scripts] unesp-grader = "src.cli:main"`
+- [x] Dependencies list: fastapi, uvicorn, pydantic, pydantic-settings, openai, httpx, streamlit, pillow, opencv-python-headless, fpdf2, aiosqlite, keyring, tenacity, platformdirs, pymupdf, python-multipart
+- [x] Dev dependencies in a `[dependency-groups]` dev group: pytest, pytest-asyncio, mypy, ruff
+- [x] `[tool.pytest.ini_options]` registers `markers = ["integration"]` and `asyncio_mode = "auto"`
+- [x] `[tool.mypy]` and `[tool.ruff]` sections present
+- [x] `src/__init__.py` and `tests/__init__.py` exist
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
