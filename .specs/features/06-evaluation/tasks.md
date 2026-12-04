@@ -108,13 +108,13 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `KeySource(str, Enum)` defined with `UPLOADED = "uploaded"` and `AI_DERIVED = "ai_derived"`
-- [ ] `EnunciadoSource(str, Enum)` defined with `TEXT = "text"` and `FILE = "file"`
-- [ ] `EnunciadoInput(BaseModel)` defined with `source: EnunciadoSource`, `text: str | None = None`, and `image_data_urls: list[str]` defaulting to `[]`
-- [ ] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `source == TEXT` and `text` is empty, and when `source == FILE` and `image_data_urls` is empty
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `KeySource` members/values; `EnunciadoSource` members/values; `TEXT` with text valid; `TEXT` with empty text → `ValidationError`; `TEXT` with no text → `ValidationError`; `FILE` with images valid; `FILE` with no images → `ValidationError` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `KeySource(str, Enum)` defined with `UPLOADED = "uploaded"` and `AI_DERIVED = "ai_derived"`
+- [x] `EnunciadoSource(str, Enum)` defined with `TEXT = "text"` and `FILE = "file"`
+- [x] `EnunciadoInput(BaseModel)` defined with `source: EnunciadoSource`, `text: str | None = None`, and `image_data_urls: list[str]` defaulting to `[]`
+- [x] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `source == TEXT` and `text` is empty, and when `source == FILE` and `image_data_urls` is empty
+- [x] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `KeySource` members/values; `EnunciadoSource` members/values; `TEXT` with text valid; `TEXT` with empty text → `ValidationError`; `TEXT` with no text → `ValidationError`; `FILE` with images valid; `FILE` with no images → `ValidationError` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
