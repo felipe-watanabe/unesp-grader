@@ -262,14 +262,14 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `GatewayClient(settings=None, *, max_retries=3, retry_min_wait=1.0, retry_max_wait=30.0)` builds the inner client via `build_client`
-- [ ] `complete(messages, *, model, response_model=None, supports_structured_outputs=False)` returns the raw `choices[0].message.content` string when `response_model is None`
-- [ ] With `response_model` set, sends the capability-aware `response_format` and returns a validated model (both paths validate locally)
-- [ ] Wraps the call in `retry_async`; on `tenacity.RetryError` raises `GatewayTransientError` with the last `status_code`
-- [ ] `src/gateway/__init__.py` re-exports `GatewayClient`, `build_client`, `GatewayProvider`, `GatewayError`, `GatewayConfigError`, `GatewayTransientError`
-- [ ] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` with `AsyncMock`): 5 test cases — text path returns content; json_schema path passes `response_format` and returns a model; json_object path passes `{"type":"json_object"}` and returns a model; exhaustion raises `GatewayTransientError` with `503`; `model` and `messages` are forwarded to the call — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `GatewayClient(settings=None, *, max_retries=3, retry_min_wait=1.0, retry_max_wait=30.0)` builds the inner client via `build_client`
+- [x] `complete(messages, *, model, response_model=None, supports_structured_outputs=False)` returns the raw `choices[0].message.content` string when `response_model is None`
+- [x] With `response_model` set, sends the capability-aware `response_format` and returns a validated model (both paths validate locally)
+- [x] Wraps the call in `retry_async`; on `tenacity.RetryError` raises `GatewayTransientError` with the last `status_code`
+- [x] `src/gateway/__init__.py` re-exports `GatewayClient`, `build_client`, `GatewayProvider`, `GatewayError`, `GatewayConfigError`, `GatewayTransientError`
+- [x] Unit tests written (in `tests/test_gateway_client.py`, mocking `AsyncOpenAI` with `AsyncMock`): 5 test cases — text path returns content; json_schema path passes `response_format` and returns a model; json_object path passes `{"type":"json_object"}` and returns a model; exhaustion raises `GatewayTransientError` with `503`; `model` and `messages` are forwarded to the call — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

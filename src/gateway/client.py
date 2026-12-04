@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
-from typing import Any
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, overload
 
 from openai import APIStatusError, AsyncOpenAI
 from pydantic import BaseModel
-from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
+from tenacity import (
+    AsyncRetrying,
+    RetryError,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from src.core.config import Settings, get_settings
 from src.core.secrets import resolve_secret
+from src.gateway.errors import GatewayTransientError
 from src.gateway.providers import (
     GatewayProvider,
     resolve_base_url,
@@ -94,3 +101,81 @@ def parse_structured[TModel: BaseModel](
 ) -> TModel:
     """Validate raw model content against ``response_model``."""
     return response_model.model_validate_json(content)
+
+
+class GatewayClient:
+    """Single public entry point for gateway completions."""
+
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        max_retries: int = 3,
+        retry_min_wait: float = 1.0,
+        retry_max_wait: float = 30.0,
+    ) -> None:
+        self._client = build_client(settings)
+        self._max_retries = max_retries
+        self._retry_min_wait = retry_min_wait
+        self._retry_max_wait = retry_max_wait
+
+    @overload
+    async def complete(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        model: str,
+        response_model: None = None,
+        supports_structured_outputs: bool = False,
+    ) -> str: ...
+
+    @overload
+    async def complete[TModel: BaseModel](
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        model: str,
+        response_model: type[TModel],
+        supports_structured_outputs: bool = False,
+    ) -> TModel: ...
+
+    async def complete(
+        self,
+        messages: Sequence[Mapping[str, Any]],
+        *,
+        model: str,
+        response_model: type[BaseModel] | None = None,
+        supports_structured_outputs: bool = False,
+    ) -> Any:
+        """Send a completion, retrying transient failures.
+
+        Without ``response_model`` the raw message content is returned; with it,
+        the capability-aware ``response_format`` is sent and the content is
+        validated into the supplied Pydantic model.
+        """
+        request: dict[str, Any] = {"model": model, "messages": messages}
+        if response_model is not None:
+            request["response_format"] = build_response_format(
+                supports_structured_outputs,
+                response_model,
+            )
+
+        async def call() -> Any:
+            return await self._client.chat.completions.create(**request)
+
+        try:
+            completion = await retry_async(
+                call,
+                max_retries=self._max_retries,
+                retry_min_wait=self._retry_min_wait,
+                retry_max_wait=self._retry_max_wait,
+            )
+        except RetryError as exc:
+            last_error = exc.last_attempt.exception()
+            status_code = last_error.status_code if isinstance(last_error, APIStatusError) else 0
+            raise GatewayTransientError(status_code) from exc
+
+        content = completion.choices[0].message.content or ""
+        if response_model is None:
+            return content
+        return parse_structured(content, response_model)
