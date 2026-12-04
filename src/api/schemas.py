@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
+from src.pipeline.evaluator import EvaluationResult
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription
 
@@ -32,3 +33,41 @@ class TranscriptionResponse(BaseModel):
     document_type: Literal["response", "statement", "answer_key"]
     transcription: Transcription
     questions: list[Question] | None = None
+
+
+class ConfirmedQuestion(BaseModel):
+    """One confirmed question with its label, statement text, and maximum score."""
+
+    label: str
+    statement: str
+    max_score: float
+
+    @model_validator(mode="after")
+    def _validate_max_score(self) -> Self:
+        if self.max_score <= 0:
+            raise ValueError("A pontuação máxima da questão deve ser maior que zero.")
+        return self
+
+
+class EvaluationRequest(BaseModel):
+    """The per-question evaluation request: document refs, transcriptions, questions."""
+
+    response_document_id: int
+    statement_document_id: int | None = None
+    answer_key_document_id: int | None = None
+    response_transcription: Transcription
+    answer_key_transcription: Transcription | None = None
+    questions: list[ConfirmedQuestion]
+
+    @model_validator(mode="after")
+    def _validate_questions(self) -> Self:
+        if not self.questions:
+            raise ValueError("Informe ao menos uma questão para a correção.")
+        return self
+
+
+class EvaluationResponse(BaseModel):
+    """The evaluate response: the persisted record id and its per-question result."""
+
+    record_id: int
+    result: EvaluationResult

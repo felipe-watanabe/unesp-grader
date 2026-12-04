@@ -6,7 +6,20 @@ import pytest
 from pydantic import ValidationError
 
 from src.api import schemas
-from src.api.schemas import ErrorResponse, HealthResponse, TranscriptionResponse
+from src.api.schemas import (
+    ConfirmedQuestion,
+    ErrorResponse,
+    EvaluationRequest,
+    EvaluationResponse,
+    HealthResponse,
+    TranscriptionResponse,
+)
+from src.pipeline.evaluator import (
+    EvaluationResult,
+    KeySource,
+    QuestionResult,
+    StepFeedback,
+)
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
@@ -133,3 +146,119 @@ def test_transcription_response_round_trips_detected_questions() -> None:
         "Resolva a equação.",
         "Calcule a área.",
     ]
+
+
+def _question_result(label: str = "1") -> QuestionResult:
+    return QuestionResult(
+        label=label,
+        key_source=KeySource.UPLOADED,
+        derived_answer=None,
+        score=1.5,
+        max_score=2.0,
+        steps=[
+            StepFeedback(
+                step=1,
+                title="Dedução",
+                maximum_points=2.0,
+                awarded_points=1.5,
+                rationale="Dedução correta com imprecisão final.",
+            )
+        ],
+        feedback="Bom trabalho.",
+    )
+
+
+def _evaluation_result() -> EvaluationResult:
+    return EvaluationResult(
+        questions=[_question_result()],
+        total_score=1.5,
+        total_max_score=2.0,
+    )
+
+
+def test_confirmed_question_accepts_a_positive_max_score() -> None:
+    """API-09: a confirmed question carries label, statement, and positive max score."""
+    question = ConfirmedQuestion(label="1", statement="Resolva a equação.", max_score=2.0)
+
+    assert question.label == "1"
+    assert question.statement == "Resolva a equação."
+    assert question.max_score == 2.0
+
+
+def test_confirmed_question_requires_max_score() -> None:
+    """API-10: a question without max_score is rejected."""
+    with pytest.raises(ValidationError):
+        ConfirmedQuestion.model_validate({"label": "1", "statement": "Resolva a equação."})
+
+
+def test_confirmed_question_rejects_zero_max_score() -> None:
+    """API-10: a non-positive max_score is rejected with a pt-BR message."""
+    message = "A pontuação máxima da questão deve ser maior que zero."
+    with pytest.raises(ValidationError, match=message):
+        ConfirmedQuestion(label="1", statement="Resolva a equação.", max_score=0)
+
+
+def test_evaluation_request_accepts_two_questions() -> None:
+    """API-09: the request carries the document refs, transcription, and questions."""
+    request = EvaluationRequest(
+        response_document_id=1,
+        response_transcription=_transcription(),
+        questions=[
+            ConfirmedQuestion(label="1", statement="Resolva a equação.", max_score=2.0),
+            ConfirmedQuestion(label="2", statement="Calcule a área.", max_score=3.0),
+        ],
+    )
+
+    assert request.response_document_id == 1
+    assert [question.label for question in request.questions] == ["1", "2"]
+    assert [question.max_score for question in request.questions] == [2.0, 3.0]
+    assert request.statement_document_id is None
+    assert request.answer_key_document_id is None
+
+
+def test_evaluation_request_rejects_empty_questions() -> None:
+    """API-09: an evaluation request needs at least one question."""
+    with pytest.raises(ValidationError, match="Informe ao menos uma questão para a correção."):
+        EvaluationRequest(
+            response_document_id=1,
+            response_transcription=_transcription(),
+            questions=[],
+        )
+
+
+def test_evaluation_response_round_trips_nested_result() -> None:
+    """API-09: the response round-trips its per-question results and totals."""
+    response = EvaluationResponse(record_id=42, result=_evaluation_result())
+
+    parsed = EvaluationResponse.model_validate_json(response.model_dump_json())
+
+    assert parsed.record_id == 42
+    assert parsed.result.total_score == 1.5
+    assert parsed.result.total_max_score == 2.0
+    assert [result.label for result in parsed.result.questions] == ["1"]
+    assert [result.score for result in parsed.result.questions] == [1.5]
+    assert [result.max_score for result in parsed.result.questions] == [2.0]
+
+
+def test_evaluation_request_answer_key_transcription_defaults_to_none() -> None:
+    """API-09: the answer key transcription is optional."""
+    request = EvaluationRequest(
+        response_document_id=1,
+        response_transcription=_transcription(),
+        questions=[ConfirmedQuestion(label="1", statement="Resolva a equação.", max_score=2.0)],
+    )
+
+    assert request.answer_key_transcription is None
+
+
+def test_evaluation_request_requires_response_transcription() -> None:
+    """API-09: the edited response transcription is required."""
+    with pytest.raises(ValidationError):
+        EvaluationRequest.model_validate(
+            {
+                "response_document_id": 1,
+                "questions": [
+                    {"label": "1", "statement": "Resolva a equação.", "max_score": 2.0}
+                ],
+            }
+        )

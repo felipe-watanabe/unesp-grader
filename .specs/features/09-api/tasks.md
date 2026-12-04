@@ -171,14 +171,14 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `ConfirmedQuestion(BaseModel)` defined with `label: str`, `statement: str`, `max_score: float`; a `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `max_score <= 0`; a missing `max_score` field raises a `ValidationError` (required field)
-- [ ] `EvaluationRequest(BaseModel)` defined with `response_document_id: int`, `statement_document_id: int | None = None`, `answer_key_document_id: int | None = None`, `response_transcription: Transcription`, `answer_key_transcription: Transcription | None = None`, `questions: list[ConfirmedQuestion]`
-- [ ] A `@model_validator(mode="after")` raises a `ValidationError` (pt-BR message) when `questions` is empty
-- [ ] `EvaluationResponse(BaseModel)` defined with `record_id: int` and `result: EvaluationResult`
-- [ ] `EvaluationResponse.model_validate_json(...)` round-trips a nested `EvaluationResult` (per-question `QuestionResult`s + totals)
-- [ ] Unit tests written (in `tests/test_api_schemas.py`, `Transcription`/`EvaluationResult` fixtures built in-test): 8 test cases — `ConfirmedQuestion` valid; missing `max_score` → `ValidationError`; `max_score == 0` → `ValidationError`; `EvaluationRequest` valid with two questions; empty `questions` → `ValidationError`; `EvaluationResponse` round-trips a nested `EvaluationResult`; `answer_key_transcription` omitted → defaults `None`; `response_transcription` missing → `ValidationError` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [x] `ConfirmedQuestion(BaseModel)` defined with `label: str`, `statement: str`, `max_score: float`; a `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `max_score <= 0`; a missing `max_score` field raises a `ValidationError` (required field)
+- [x] `EvaluationRequest(BaseModel)` defined with `response_document_id: int`, `statement_document_id: int | None = None`, `answer_key_document_id: int | None = None`, `response_transcription: Transcription`, `answer_key_transcription: Transcription | None = None`, `questions: list[ConfirmedQuestion]`
+- [x] A `@model_validator(mode="after")` raises a `ValidationError` (pt-BR message) when `questions` is empty
+- [x] `EvaluationResponse(BaseModel)` defined with `record_id: int` and `result: EvaluationResult`
+- [x] `EvaluationResponse.model_validate_json(...)` round-trips a nested `EvaluationResult` (per-question `QuestionResult`s + totals)
+- [x] Unit tests written (in `tests/test_api_schemas.py`, `Transcription`/`EvaluationResult` fixtures built in-test): 8 test cases — `ConfirmedQuestion` valid; missing `max_score` → `ValidationError`; `max_score == 0` → `ValidationError`; `EvaluationRequest` valid with two questions; empty `questions` → `ValidationError`; `EvaluationResponse` round-trips a nested `EvaluationResult`; `answer_key_transcription` omitted → defaults `None`; `response_transcription` missing → `ValidationError` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 8 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
