@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 8,
+  "next_id": 9,
   "lessons": [
     {
       "id": "L-001",
@@ -130,6 +130,24 @@
       ],
       "created": "2026-12-04T01:43:45Z",
       "last_seen": "2026-12-04T01:43:45Z"
+    },
+    {
+      "id": "L-008",
+      "key": "surviving_mutant::persist a link by key association label position with at least one out of order or subset case so key based linkage is discriminated from order based linkage",
+      "text": "Persist a link-by-key association (label/position) with at least one out-of-order or subset case, so key-based linkage is discriminated from order-based linkage.",
+      "signal": "surviving_mutant",
+      "scope": "repo-layer",
+      "status": "candidate",
+      "features": [
+        "07-persistence"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "tests/test_repository.py:438 (repo-layer)"
+      ],
+      "created": "2026-12-04T02:10:31Z",
+      "last_seen": "2026-12-04T02:10:31Z"
     }
   ]
 }

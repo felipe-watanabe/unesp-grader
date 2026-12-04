@@ -56,6 +56,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: TRSC-01 (pipeline)
 - last seen: 2026-12-04T01:43:45Z
 
+### L-008 - Persist a link-by-key association (label/position) with at least one out-of-order or subset case, so key-based linkage is discriminated from order-based linkage.
+- signal: `surviving_mutant` · recurrence: 1 feature(s) · scope: `repo-layer` · harmful: 0
+- features: 07-persistence
+- evidence: tests/test_repository.py:438 (repo-layer)
+- last seen: 2026-12-04T02:10:31Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

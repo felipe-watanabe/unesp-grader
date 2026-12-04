@@ -59,11 +59,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform through 06-evaluation complete (verified PASS); 07-persistence next
-- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation committed + Verifier PASS; spec/design/tasks for all 10 validated
+- **Phase / Task**: Execute in progress — 01-platform through 07-persistence complete (verified PASS); 08-export next
+- **Completed**: 01-platform … 07-persistence committed + Verifier PASS; spec/design/tasks for all 10 validated
 - **In-progress** (file:line): none
-- **Test execution**: green — 216 unit tests
-- **Next step**: Begin 07-persistence Execute (Phase 1: database foundation)
+- **Test execution**: green — 260 tests (221 unit + 39 integration)
+- **Next step**: Begin 08-export Execute (Phase 1: report content & Markdown renderer)
 - **Blockers**: none
 - **Uncommitted files**: none (committing validation.md + lessons now)
 - **Branch**: main
