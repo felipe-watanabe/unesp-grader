@@ -1,0 +1,193 @@
+"""Unit tests for the cross-platform CLI orchestrator."""
+
+from __future__ import annotations
+
+import logging
+import subprocess
+from collections.abc import Callable, Iterator
+from types import FrameType
+from unittest.mock import Mock
+
+import pytest
+
+from src import cli
+
+
+@pytest.fixture(autouse=True)
+def reset_cli_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Isolate module-level child-process state between tests."""
+    monkeypatch.setattr(cli, "_api_process", None)
+    monkeypatch.setattr(cli, "_ui_process", None)
+    cli._shutdown_event.clear()
+    yield
+    cli._shutdown_event.clear()
+
+
+def make_process_mock() -> Mock:
+    """Return a process whose ``poll`` reports it is still running."""
+    process = Mock()
+    process.poll.return_value = None
+    return process
+
+
+def make_popen(events: list[str]) -> Mock:
+    """Return a Popen stand-in that records which server was launched."""
+
+    def spawn(command: list[str], **kwargs: object) -> Mock:
+        if "streamlit" in command:
+            events.append("ui")
+        else:
+            events.append("api")
+        return make_process_mock()
+
+    return Mock(side_effect=spawn)
+
+
+def test_main_starts_api_server_on_loopback_8000(monkeypatch: pytest.MonkeyPatch) -> None:
+    popen = make_popen([])
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli, "_open_browser", Mock())
+
+    cli.main([])
+
+    api_calls = [call for call in popen.call_args_list if "src.api.main:app" in call.args[0]]
+    assert len(api_calls) == 1
+    command = list(api_calls[0].args[0])
+    assert "uvicorn" in command
+    assert command[command.index("--host") + 1] == "127.0.0.1"
+    assert command[command.index("--port") + 1] == "8000"
+
+
+def test_main_polls_health_until_200_before_starting_ui(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[tuple[str, object]] = []
+
+    def spawn(command: list[str], **kwargs: object) -> Mock:
+        events.append(("ui" if "streamlit" in command else "api", None))
+        return make_process_mock()
+
+    responses = [Mock(status_code=503), Mock(status_code=200)]
+
+    def fake_get(url: str, timeout: float) -> Mock:
+        response = responses.pop(0)
+        events.append(("health", response.status_code))
+        events.append(("health-url", url))
+        return response
+
+    monkeypatch.setattr(subprocess, "Popen", Mock(side_effect=spawn))
+    monkeypatch.setattr(cli.httpx, "get", Mock(side_effect=fake_get))
+    monkeypatch.setattr(cli.time, "sleep", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli, "_open_browser", Mock())
+
+    cli.main([])
+
+    assert events == [
+        ("api", None),
+        ("health", 503),
+        ("health-url", cli.API_HEALTH_URL),
+        ("health", 200),
+        ("health-url", cli.API_HEALTH_URL),
+        ("ui", None),
+    ]
+
+
+def test_main_starts_streamlit_and_opens_browser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    popen = make_popen([])
+    browser = Mock(return_value=True)
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli.webbrowser, "open", browser)
+
+    cli.main([])
+
+    ui_calls = [call for call in popen.call_args_list if "streamlit" in call.args[0]]
+    assert len(ui_calls) == 1
+    command = list(ui_calls[0].args[0])
+    assert "run" in command
+    assert "src/ui/app.py" in command
+    assert command[command.index("--server.address") + 1] == "127.0.0.1"
+    assert command[command.index("--server.port") + 1] == "8501"
+    browser.assert_called_once_with("http://127.0.0.1:8501")
+
+
+def test_main_terminates_backend_and_exits_nonzero_when_health_times_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api = make_process_mock()
+    popen = Mock(return_value=api)
+    browser = Mock()
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli.httpx, "get", Mock(return_value=Mock(status_code=503)))
+    monkeypatch.setattr(cli.time, "sleep", Mock())
+    monkeypatch.setattr(cli.time, "monotonic", Mock(side_effect=[0.0, 31.0]))
+    monkeypatch.setattr(cli.webbrowser, "open", browser)
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([])
+
+    assert excinfo.value.code != 0
+    api.terminate.assert_called_once()
+    assert popen.call_count == 1
+    browser.assert_not_called()
+
+
+def test_main_logs_warning_and_continues_when_browser_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    events: list[str] = []
+    browser = Mock(side_effect=RuntimeError("no browser available"))
+    monkeypatch.setattr(subprocess, "Popen", make_popen(events))
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli.webbrowser, "open", browser)
+    caplog.set_level(logging.WARNING)
+
+    cli.main([])
+
+    assert events == ["api", "ui"]
+    browser.assert_called_once_with("http://127.0.0.1:8501")
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("Não foi possível abrir o navegador" in message for message in messages)
+
+
+def test_main_terminates_both_children_on_sigint_and_sigterm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    handlers: dict[int, Callable[[int, FrameType | None], object]] = {}
+
+    def fake_signal(signum: int, handler: Callable[[int, FrameType | None], object]) -> None:
+        handlers[signum] = handler
+
+    api = make_process_mock()
+    ui = make_process_mock()
+    processes = iter([api, ui])
+    monkeypatch.setattr(cli.signal, "signal", fake_signal)
+    monkeypatch.setattr(
+        subprocess, "Popen", Mock(side_effect=lambda *args, **kwargs: next(processes))
+    )
+    monkeypatch.setattr(cli, "_wait_healthy", Mock())
+    monkeypatch.setattr(cli, "_open_browser", Mock())
+
+    def trigger_shutdown() -> None:
+        handler = handlers[cli.signal.SIGTERM]
+        assert handler is cli._handle_signal
+        handler(cli.signal.SIGTERM, None)
+
+    monkeypatch.setattr(cli, "_wait_for_shutdown", trigger_shutdown)
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([])
+
+    assert excinfo.value.code == 0
+    assert cli.signal.SIGINT in handlers
+    assert cli.signal.SIGTERM in handlers
+    api.terminate.assert_called_once()
+    ui.terminate.assert_called_once()

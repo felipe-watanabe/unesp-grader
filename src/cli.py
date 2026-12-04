@@ -1,0 +1,151 @@
+"""Cross-platform CLI orchestrator for the UNESP grader application."""
+
+from __future__ import annotations
+
+import atexit
+import logging
+import signal
+import subprocess
+import sys
+import threading
+import time
+import webbrowser
+from types import FrameType
+from typing import Any, NoReturn
+
+import httpx
+
+API_HOST = "127.0.0.1"
+API_PORT = 8000
+UI_HOST = "127.0.0.1"
+UI_PORT = 8501
+API_HEALTH_URL = f"http://{API_HOST}:{API_PORT}/api/v1/health"
+UI_URL = f"http://{UI_HOST}:{UI_PORT}"
+HEALTH_TIMEOUT_SECONDS = 30.0
+HEALTH_POLL_INTERVAL_SECONDS = 0.5
+
+logger = logging.getLogger(__name__)
+
+_api_process: subprocess.Popen[bytes] | None = None
+_ui_process: subprocess.Popen[bytes] | None = None
+_shutdown_event = threading.Event()
+
+
+def _startup_kwargs() -> dict[str, Any]:
+    """Return Windows-only flags that isolate child processes in their own group."""
+    if sys.platform == "win32":
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+    return {}
+
+
+def _start_api() -> subprocess.Popen[bytes]:
+    """Spawn the FastAPI server on loopback."""
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "src.api.main:app",
+            "--host",
+            API_HOST,
+            "--port",
+            str(API_PORT),
+        ],
+        **_startup_kwargs(),
+    )
+
+
+def _start_ui() -> subprocess.Popen[bytes]:
+    """Spawn the Streamlit UI on loopback."""
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            "src/ui/app.py",
+            "--server.address",
+            UI_HOST,
+            "--server.port",
+            str(UI_PORT),
+            "--server.headless",
+            "true",
+        ],
+        **_startup_kwargs(),
+    )
+
+
+def _wait_healthy(url: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> None:
+    """Poll the health endpoint until it returns HTTP 200 or the timeout expires."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            response = httpx.get(url, timeout=5.0)
+            if response.status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"API did not become healthy at {url}")
+        time.sleep(HEALTH_POLL_INTERVAL_SECONDS)
+
+
+def _open_browser(url: str) -> None:
+    """Open the UI in the default browser, logging a warning if that fails."""
+    try:
+        opened = webbrowser.open(url)
+    except Exception:
+        logger.warning("Não foi possível abrir o navegador; acesse %s manualmente.", url)
+        return
+    if not opened:
+        logger.warning("Não foi possível abrir o navegador; acesse %s manualmente.", url)
+
+
+def _shutdown() -> None:
+    """Terminate any running child processes."""
+    global _api_process, _ui_process
+    for process in (_api_process, _ui_process):
+        if process is None or process.poll() is not None:
+            continue
+        process.terminate()
+        if sys.platform == "win32":
+            process.kill()
+    _api_process = None
+    _ui_process = None
+
+
+def _handle_signal(signum: int, frame: FrameType | None) -> NoReturn:
+    """Shut down children and exit cleanly on SIGINT/SIGTERM."""
+    _shutdown_event.set()
+    _shutdown()
+    raise SystemExit(0)
+
+
+def _install_lifecycle() -> None:
+    """Register signal handlers and the atexit backstop."""
+    signal.signal(signal.SIGINT, _handle_signal)
+    signal.signal(signal.SIGTERM, _handle_signal)
+    atexit.register(_shutdown)
+
+
+def _wait_for_shutdown() -> None:
+    """Block until a termination signal is delivered."""
+    _shutdown_event.wait()
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Start the API, wait for health, start the UI, open the browser, then block."""
+    global _api_process, _ui_process
+
+    _install_lifecycle()
+    _api_process = _start_api()
+    try:
+        _wait_healthy(API_HEALTH_URL)
+    except TimeoutError:
+        logger.error("O backend não ficou pronto em 30 segundos; encerrando a aplicação.")
+        _shutdown()
+        raise SystemExit(1) from None
+    _ui_process = _start_ui()
+    _open_browser(UI_URL)
+    _wait_for_shutdown()
+    _shutdown()

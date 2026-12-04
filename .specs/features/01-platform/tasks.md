@@ -186,12 +186,12 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `main()` starts the FastAPI server on `127.0.0.1:8000` via `uvicorn` subprocess and polls `GET /api/v1/health` until HTTP 200
-- [ ] After healthy, `main()` starts Streamlit on `127.0.0.1:8501` and opens `http://127.0.0.1:8501` via `webbrowser`
-- [ ] On SIGINT/SIGTERM, `main()` terminates both child processes and exits cleanly
-- [ ] Unit tests written covering each Done-when criterion plus edge cases (health timeout, browser failure) - compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `main()` starts the FastAPI server on `127.0.0.1:8000` via `uvicorn` subprocess and polls `GET /api/v1/health` until HTTP 200
+- [x] After healthy, `main()` starts Streamlit on `127.0.0.1:8501` and opens `http://127.0.0.1:8501` via `webbrowser`
+- [x] On SIGINT/SIGTERM, `main()` terminates both child processes and exits cleanly
+- [x] Unit tests written covering each Done-when criterion plus edge cases (health timeout, browser failure) - compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
