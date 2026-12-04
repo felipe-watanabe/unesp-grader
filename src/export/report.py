@@ -16,7 +16,6 @@ from src.pipeline.evaluator import (
     EvaluationResult,
     KeySource,
     QuestionInput,
-    QuestionResult,
     StepFeedback,
 )
 
@@ -147,9 +146,7 @@ def _format_score(value: float) -> str:
 
 def _escape_markdown(text: str) -> str:
     """Escape Markdown control syntax so arbitrary text renders literally."""
-    return "".join(
-        f"\\{char}" if char in _MARKDOWN_SPECIAL_CHARS else char for char in text
-    )
+    return "".join(f"\\{char}" if char in _MARKDOWN_SPECIAL_CHARS else char for char in text)
 
 
 def _safe_pdf_text(text: str) -> str:
