@@ -258,13 +258,13 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `router = APIRouter(prefix="/api/v1")` defined
-- [ ] `@router.get("/health", response_model=HealthResponse)` returns `status="ok"` (or `"degraded"` when the DB is unreachable), `gateway_provider=get_settings().gateway_provider` (masked — provider name only, never a key), `keyring_backend=keyring_backend_status()`, and `database="ok"`/`"unavailable"` from `repository.check_database_ready()`
-- [ ] The DB probe is wrapped so a connection failure degrades gracefully (`database="unavailable"`, `status="degraded"`) instead of raising
-- [ ] No secret-bearing field appears in the response
-- [ ] Integration tests written (in `tests/test_api_routes_health.py`, a minimal `FastAPI()` app with `include_router(router)` in-test, `get_data_dir` monkeypatched to `tmp_path`): 4 test cases — `GET /api/v1/health` → 200 with the four fields; the response contains no raw key / no secret-bearing field; `database` is `"ok"` when the DB is reachable and `"unavailable"` when `check_database_ready` is monkeypatched to `False`; `gateway_provider` equals the configured provider name (masked) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `router = APIRouter(prefix="/api/v1")` defined
+- [x] `@router.get("/health", response_model=HealthResponse)` returns `status="ok"` (or `"degraded"` when the DB is unreachable), `gateway_provider=get_settings().gateway_provider` (masked — provider name only, never a key), `keyring_backend=keyring_backend_status()`, and `database="ok"`/`"unavailable"` from `repository.check_database_ready()`
+- [x] The DB probe is wrapped so a connection failure degrades gracefully (`database="unavailable"`, `status="degraded"`) instead of raising
+- [x] No secret-bearing field appears in the response
+- [x] Integration tests written (in `tests/test_api_routes_health.py`, a minimal `FastAPI()` app with `include_router(router)` in-test, `get_data_dir` monkeypatched to `tmp_path`): 4 test cases — `GET /api/v1/health` → 200 with the four fields; the response contains no raw key / no secret-bearing field; `database` is `"ok"` when the DB is reachable and `"unavailable"` when `check_database_ready` is monkeypatched to `False`; `gateway_provider` equals the configured provider name (masked) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: compile
