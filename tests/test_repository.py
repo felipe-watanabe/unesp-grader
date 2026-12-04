@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 from pathlib import Path
@@ -21,6 +22,8 @@ from src.db.repository import (
     open_repository,
 )
 from src.db.storage import StoredFile
+from src.pipeline.evaluator import KeySource, QuestionResult, StepFeedback
+from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 pytestmark = pytest.mark.integration
@@ -305,3 +308,291 @@ async def test_document_tables_have_no_bytes_column(tmp_path: Path) -> None:
     assert "blob" not in column_sets["document_files"]
     assert "bytes" not in column_sets["documents"]
     assert "bytes" not in column_sets["document_files"]
+
+
+async def _insert_session_row(db_path: Path) -> int:
+    """Insert a minimal session row so questions have a valid parent."""
+    async with aiosqlite.connect(db_path) as conn:
+        cursor = await conn.execute(
+            "INSERT INTO sessions (created_at, response_transcription_json) VALUES (?, ?)",
+            (
+                "2026-01-01T00:00:00+00:00",
+                Transcription(linhas=[], total_linhas_validas=0).model_dump_json(),
+            ),
+        )
+        await conn.commit()
+        session_id = cursor.lastrowid
+    assert session_id is not None
+    return int(session_id)
+
+
+def _questions() -> list[Question]:
+    return [Question(label="1", texto="Questão um"), Question(label="2", texto="Questão dois")]
+
+
+def _step(
+    awarded: float = 1.5,
+    maximum: float = 2.0,
+    rationale: str = "Dedução correta",
+) -> StepFeedback:
+    return StepFeedback(
+        step=1,
+        title="Dedução",
+        maximum_points=maximum,
+        awarded_points=awarded,
+        rationale=rationale,
+    )
+
+
+def _result(
+    label: str,
+    *,
+    key_source: KeySource = KeySource.UPLOADED,
+    derived_answer: str | None = None,
+    score: float = 1.5,
+    max_score: float = 2.0,
+    steps: list[StepFeedback] | None = None,
+    feedback: str = "Bom trabalho.",
+) -> QuestionResult:
+    return QuestionResult(
+        label=label,
+        key_source=key_source,
+        derived_answer=derived_answer,
+        score=score,
+        max_score=max_score,
+        steps=steps if steps is not None else [_step()],
+        feedback=feedback,
+    )
+
+
+async def test_save_questions_inserts_questions_in_order(tmp_path: Path) -> None:
+    """PERS-06: questions are stored in list order and returned keyed by label."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id,
+            _questions(),
+            {"1": "resposta 1", "2": "resposta 2"},
+            {"1": "gabarito 1", "2": "gabarito 2"},
+        )
+
+    assert set(question_ids) == {"1", "2"}
+    assert question_ids["1"] < question_ids["2"]
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT id, position, label, text
+            FROM questions
+            WHERE session_id = ?
+            ORDER BY position
+            """,
+            (session_id,),
+        ) as cursor:
+            rows = list(await cursor.fetchall())
+
+    assert [int(row[1]) for row in rows] == [0, 1]
+    assert [str(row[2]) for row in rows] == ["1", "2"]
+    assert [str(row[3]) for row in rows] == ["Questão um", "Questão dois"]
+    assert question_ids["1"] == int(rows[0][0])
+    assert question_ids["2"] == int(rows[1][0])
+
+
+async def test_save_questions_stores_matched_sections(tmp_path: Path) -> None:
+    """PERS-06: content sections are matched per label; missing ones default safely."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        await repository.save_questions(
+            session_id,
+            _questions(),
+            {"1": "resposta 1"},
+            {"1": "gabarito 1"},
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT label, response_section, answer_key_section
+            FROM questions
+            WHERE session_id = ?
+            ORDER BY position
+            """,
+            (session_id,),
+        ) as cursor:
+            rows = list(await cursor.fetchall())
+
+    assert (str(rows[0][0]), str(rows[0][1]), str(rows[0][2])) == (
+        "1",
+        "resposta 1",
+        "gabarito 1",
+    )
+    assert (str(rows[1][0]), str(rows[1][1]), rows[1][2]) == ("2", "", None)
+
+
+async def test_save_question_results_links_results_to_questions_by_label(tmp_path: Path) -> None:
+    """PERS-07: each result points at the question carrying the same label."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id,
+            _questions(),
+            {"1": "resposta 1", "2": "resposta 2"},
+            {"1": "gabarito 1", "2": "gabarito 2"},
+        )
+        await repository.save_question_results(
+            session_id,
+            [_result("1", score=1.5), _result("2", score=0.5)],
+            question_ids,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT qr.question_id, q.label, qr.score
+            FROM question_results AS qr
+            JOIN questions AS q ON q.id = qr.question_id
+            WHERE qr.session_id = ?
+            ORDER BY q.position
+            """,
+            (session_id,),
+        ) as cursor:
+            rows = list(await cursor.fetchall())
+
+    assert len(rows) == 2
+    assert (int(rows[0][0]), str(rows[0][1]), float(rows[0][2])) == (
+        question_ids["1"],
+        "1",
+        1.5,
+    )
+    assert (int(rows[1][0]), str(rows[1][1]), float(rows[1][2])) == (
+        question_ids["2"],
+        "2",
+        0.5,
+    )
+
+
+async def test_result_steps_round_trip_through_json(tmp_path: Path) -> None:
+    """PERS-07: partial credit and per-step rationale survive the JSON column."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id, _questions(), {"1": "r1", "2": "r2"}, {"1": "k1", "2": "k2"}
+        )
+        await repository.save_question_results(
+            session_id,
+            [_result("1", steps=[_step(awarded=1.5, maximum=2.0)])],
+            question_ids,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT steps_json FROM question_results WHERE session_id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    assert row is not None
+    steps = json.loads(str(row[0]))
+    assert len(steps) == 1
+    assert steps[0]["step"] == 1
+    assert steps[0]["maximum_points"] == 2.0
+    assert steps[0]["awarded_points"] == 1.5
+    assert steps[0]["rationale"] == "Dedução correta"
+
+
+async def test_ai_derived_result_without_answer_round_trips(tmp_path: Path) -> None:
+    """PERS-07: an AI-derived key stores ``ai_derived`` and a null derived answer."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id, _questions(), {"1": "", "2": ""}, {}
+        )
+        await repository.save_question_results(
+            session_id,
+            [_result("1", key_source=KeySource.AI_DERIVED, derived_answer=None)],
+            question_ids,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT key_source, derived_answer FROM question_results WHERE session_id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    assert row is not None
+    assert str(row[0]) == "ai_derived"
+    assert row[1] is None
+
+
+async def test_uploaded_result_with_derived_answer_round_trips(tmp_path: Path) -> None:
+    """PERS-07: an uploaded key stores ``uploaded`` and its derived answer."""
+    db_path = tmp_path / "db.sqlite"
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id, _questions(), {"1": "r1", "2": "r2"}, {"1": "k1", "2": "k2"}
+        )
+        await repository.save_question_results(
+            session_id,
+            [_result("1", key_source=KeySource.UPLOADED, derived_answer="42")],
+            question_ids,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            "SELECT key_source, derived_answer FROM question_results WHERE session_id = ?",
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    assert row is not None
+    assert str(row[0]) == "uploaded"
+    assert str(row[1]) == "42"
+
+
+async def test_special_characters_round_trip_verbatim(tmp_path: Path) -> None:
+    """PERS-06/07: quotes and semicolons are stored verbatim via parameterized SQL."""
+    db_path = tmp_path / "db.sqlite"
+    texto = "Pergunta com 'aspas', \"duplas\" e ; ponto e vírgula"
+    feedback = "Correto: 'x'; \"y\" não altera o resultado."
+
+    async with open_repository(db_path) as repository:
+        session_id = await _insert_session_row(db_path)
+        question_ids = await repository.save_questions(
+            session_id,
+            [Question(label="1", texto=texto)],
+            {"1": "resposta"},
+            {"1": "gabarito"},
+        )
+        await repository.save_question_results(
+            session_id,
+            [_result("1", feedback=feedback)],
+            question_ids,
+        )
+
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute(
+            """
+            SELECT q.text, qr.feedback
+            FROM questions AS q
+            JOIN question_results AS qr ON qr.question_id = q.id
+            WHERE q.session_id = ?
+            """,
+            (session_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    assert row is not None
+    assert str(row[0]) == texto
+    assert str(row[1]) == feedback

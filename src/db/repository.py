@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -14,6 +15,8 @@ from typing import TYPE_CHECKING
 import aiosqlite
 import platformdirs
 
+from src.pipeline.evaluator import QuestionResult
+from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription
 
 if TYPE_CHECKING:
@@ -301,6 +304,82 @@ class Repository:
             for file_row in file_rows
         )
         return DocumentRecord(id=int(row[0]), kind=str(row[1]), files=files)
+
+    async def save_questions(
+        self,
+        session_id: int,
+        questions: list[Question],
+        response_sections: dict[str, str],
+        answer_key_sections: dict[str, str],
+    ) -> dict[str, int]:
+        """Store the detected questions and their matched sections, keyed by label."""
+        conn = self._connection()
+        question_ids: dict[str, int] = {}
+        async with self._write_lock:
+            try:
+                for position, question in enumerate(questions):
+                    cursor = await conn.execute(
+                        """
+                        INSERT INTO questions
+                            (session_id, position, label, text, response_section, answer_key_section)
+                        VALUES (?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            session_id,
+                            position,
+                            question.label,
+                            question.texto,
+                            response_sections.get(question.label, ""),
+                            answer_key_sections.get(question.label),
+                        ),
+                    )
+                    question_id = cursor.lastrowid
+                    assert question_id is not None
+                    question_ids[question.label] = question_id
+                await conn.commit()
+            except BaseException:
+                await conn.rollback()
+                raise
+        return question_ids
+
+    async def save_question_results(
+        self,
+        session_id: int,
+        results: list[QuestionResult],
+        question_ids: dict[str, int],
+    ) -> None:
+        """Store one result per question, linked to its question by label."""
+        conn = self._connection()
+        async with self._write_lock:
+            try:
+                await conn.executemany(
+                    """
+                    INSERT INTO question_results
+                        (session_id, question_id, key_source, derived_answer, score,
+                         max_score, steps_json, feedback)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        (
+                            session_id,
+                            question_ids[result.label],
+                            result.key_source.value,
+                            result.derived_answer,
+                            result.score,
+                            result.max_score,
+                            json.dumps(
+                                [step.model_dump() for step in result.steps],
+                                ensure_ascii=False,
+                            ),
+                            result.feedback,
+                        )
+                        for result in results
+                    ],
+                )
+                await conn.commit()
+            except BaseException:
+                await conn.rollback()
+                raise
 
 
 @asynccontextmanager
