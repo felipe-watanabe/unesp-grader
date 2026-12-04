@@ -8,6 +8,7 @@ import stat
 from pathlib import Path
 
 import aiosqlite
+import platformdirs
 import pytest
 
 from src.db.repository import (
@@ -42,6 +43,7 @@ async def _read_user_version(db_path: Path) -> int:
 
 def test_get_db_path_composes_under_data_dir() -> None:
     """PERS-01: the DB and uploads paths live under the platform data directory."""
+    assert get_data_dir() == Path(platformdirs.user_data_dir("unesp-grader"))
     assert get_db_path() == get_data_dir() / "unesp_grader.db"
     assert get_uploads_dir() == get_data_dir() / "uploads"
 
@@ -436,7 +438,7 @@ async def test_save_questions_stores_matched_sections(tmp_path: Path) -> None:
 
 
 async def test_save_question_results_links_results_to_questions_by_label(tmp_path: Path) -> None:
-    """PERS-07: each result points at the question carrying the same label."""
+    """PERS-07: each result points at the question carrying the same label, even reordered."""
     db_path = tmp_path / "db.sqlite"
 
     async with open_repository(db_path) as repository:
@@ -449,7 +451,7 @@ async def test_save_question_results_links_results_to_questions_by_label(tmp_pat
         )
         await repository.save_question_results(
             session_id,
-            [_result("1", score=1.5), _result("2", score=0.5)],
+            [_result("2", score=0.5), _result("1", score=1.5)],
             question_ids,
         )
 
