@@ -15,6 +15,7 @@ from src.pipeline.transcriber import (
     TranscriptionConfigError,
     TranscriptionLine,
     build_messages,
+    compute_total_linhas_validas,
     resolve_ocr_model,
 )
 
@@ -200,3 +201,60 @@ def test_build_messages_embeds_the_data_url_byte_for_byte() -> None:
     embedded = messages[1]["content"][0]["image_url"]["url"]
     assert embedded == data_url
     assert len(embedded) == len(data_url)
+
+
+def _lines(*textos: str) -> list[TranscriptionLine]:
+    """Build numbered lines from the supplied texts."""
+    return [
+        TranscriptionLine(numero=index, texto=texto)
+        for index, texto in enumerate(textos, start=1)
+    ]
+
+
+def test_total_excludes_blank_lines() -> None:
+    """TRSC-05 edge: empty and whitespace-only lines are not valid."""
+    assert compute_total_linhas_validas(_lines("", "   \n\t ")) == 0
+
+
+def test_total_excludes_fully_crossed_out_lines() -> None:
+    """TRSC-05 edge: a line made only of crossed-out markers is not valid."""
+    assert compute_total_linhas_validas(_lines("[RASURA]", "[RASURA] [RASURA]")) == 0
+
+
+def test_total_excludes_fully_illegible_lines() -> None:
+    """TRSC-05 edge: a line made only of illegible markers is not valid."""
+    assert compute_total_linhas_validas(_lines("[ILEGÍVEL]", "[ILEGÍVEL] [ILEGÍVEL]")) == 0
+
+
+def test_total_counts_partially_crossed_out_line() -> None:
+    """TRSC-05 edge: a line with some visible text is valid even if partly crossed out."""
+    assert compute_total_linhas_validas(_lines("resposta [RASURA] correta")) == 1
+
+
+def test_total_counts_partially_illegible_line() -> None:
+    """TRSC-05 edge: a line with some visible text is valid even if partly illegible."""
+    assert compute_total_linhas_validas(_lines("resposta [ILEGÍVEL] correta")) == 1
+
+
+def test_total_counts_normal_line() -> None:
+    """TRSC-05: an ordinary line counts as valid."""
+    assert compute_total_linhas_validas(_lines("resposta do aluno")) == 1
+
+
+def test_total_of_empty_lines_list_is_zero() -> None:
+    """TRSC-05 edge: no lines means no valid lines."""
+    assert compute_total_linhas_validas([]) == 0
+
+
+def test_total_of_mixed_list_matches_the_valid_lines() -> None:
+    """TRSC-05: only non-blank, not wholly crossed-out/illegible lines count."""
+    linhas = _lines(
+        "",
+        "resposta um",
+        "[RASURA] [RASURA]",
+        "[ILEGÍVEL]",
+        "resposta [RASURA] dois",
+        "   ",
+    )
+
+    assert compute_total_linhas_validas(linhas) == 2

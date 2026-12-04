@@ -107,3 +107,31 @@ def build_messages(enhanced_data_url: str) -> list[dict]:
             ],
         },
     ]
+
+
+def _is_blank(texto: str) -> bool:
+    """Return True when the line has no visible content."""
+    return texto.strip() == ""
+
+
+def _is_fully_rasurada(texto: str) -> bool:
+    """Return True when every token of the line is the crossed-out marker."""
+    tokens = texto.split()
+    return bool(tokens) and all(token == RASURA_MARKER for token in tokens)
+
+
+def _is_fully_ilegivel(texto: str) -> bool:
+    """Return True when every token of the line is the illegible marker."""
+    tokens = texto.split()
+    return bool(tokens) and all(token == ILEGIVEL_MARKER for token in tokens)
+
+
+def compute_total_linhas_validas(linhas: list[TranscriptionLine]) -> int:
+    """Count lines that are non-blank and not wholly crossed-out or illegible."""
+    return sum(
+        1
+        for line in linhas
+        if not _is_blank(line.texto)
+        and not _is_fully_rasurada(line.texto)
+        and not _is_fully_ilegivel(line.texto)
+    )

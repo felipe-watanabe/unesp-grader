@@ -332,13 +332,13 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `_is_blank(texto: str) -> bool` returns `True` when `texto.strip() == ""`
-- [ ] `_is_fully_rasurada(texto: str) -> bool` returns `True` when every whitespace-delimited token of `texto` equals `RASURA_MARKER`
-- [ ] `_is_fully_ilegivel(texto: str) -> bool` returns `True` when every whitespace-delimited token of `texto` equals `ILEGIVEL_MARKER`
-- [ ] `compute_total_linhas_validas(linhas: list[TranscriptionLine]) -> int` returns the count of lines that are non-blank AND not fully crossed-out AND not fully illegible (partially crossed-out / partially illegible lines count)
-- [ ] Unit tests written (in `tests/test_transcriber.py`): 8 test cases — blank line (`""` and whitespace) excluded; fully crossed-out line (`"[RASURA]"` and `"[RASURA] [RASURA]"`) excluded; fully illegible line (`"[ILEGÍVEL]"` and `"[ILEGÍVEL] [ILEGÍVEL]"`) excluded; partially crossed-out line (`"resposta [RASURA] correta"`) counted; partially illegible line (`"resposta [ILEGÍVEL] correta"`) counted; a normal line counted; empty `linhas` → `0`; a mixed list yields the correct total — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [x] `_is_blank(texto: str) -> bool` returns `True` when `texto.strip() == ""`
+- [x] `_is_fully_rasurada(texto: str) -> bool` returns `True` when every whitespace-delimited token of `texto` equals `RASURA_MARKER`
+- [x] `_is_fully_ilegivel(texto: str) -> bool` returns `True` when every whitespace-delimited token of `texto` equals `ILEGIVEL_MARKER`
+- [x] `compute_total_linhas_validas(linhas: list[TranscriptionLine]) -> int` returns the count of lines that are non-blank AND not fully crossed-out AND not fully illegible (partially crossed-out / partially illegible lines count)
+- [x] Unit tests written (in `tests/test_transcriber.py`): 8 test cases — blank line (`""` and whitespace) excluded; fully crossed-out line (`"[RASURA]"` and `"[RASURA] [RASURA]"`) excluded; fully illegible line (`"[ILEGÍVEL]"` and `"[ILEGÍVEL] [ILEGÍVEL]"`) excluded; partially crossed-out line (`"resposta [RASURA] correta"`) counted; partially illegible line (`"resposta [ILEGÍVEL] correta"`) counted; a normal line counted; empty `linhas` → `0`; a mixed list yields the correct total — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 8 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
