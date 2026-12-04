@@ -181,10 +181,10 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `filter_empty_lines(lines: list[Line]) -> list[Line]` returns lines whose `texto.strip()` is non-empty, preserving `numero` and order
-- [ ] Unit tests written (in `tests/test_ui_api_client.py`): 4 test cases — drops a blank `texto`; drops a whitespace-only `texto`; keeps non-empty lines in order with `numero` intact; returns `[]` for an all-empty input — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `filter_empty_lines(lines: list[Line]) -> list[Line]` returns lines whose `texto.strip()` is non-empty, preserving `numero` and order
+- [x] Unit tests written (in `tests/test_ui_api_client.py`): 4 test cases — drops a blank `texto`; drops a whitespace-only `texto`; keeps non-empty lines in order with `numero` intact; returns `[]` for an all-empty input — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

@@ -11,7 +11,9 @@ from src.ui.api_client import (
     UNREACHABLE_MESSAGE,
     ApiClient,
     ApiError,
+    filter_empty_lines,
 )
+from src.ui.models import Line
 
 HEALTH_PAYLOAD = {
     "status": "ok",
@@ -130,3 +132,38 @@ def test_connect_error_raises_unreachable_message() -> None:
 
     assert excinfo.value.message == UNREACHABLE_MESSAGE
     client.close()
+
+
+def test_filter_empty_lines_drops_blank_texto() -> None:
+    """UI-03: a line edited to empty is excluded from the payload."""
+    lines = [Line(numero=1, texto="mantida"), Line(numero=2, texto="")]
+
+    assert filter_empty_lines(lines) == [Line(numero=1, texto="mantida")]
+
+
+def test_filter_empty_lines_drops_whitespace_only_texto() -> None:
+    """UI-03: a whitespace-only line counts as empty and is excluded."""
+    lines = [Line(numero=1, texto="   "), Line(numero=2, texto="\t\n")]
+
+    assert filter_empty_lines(lines) == []
+
+
+def test_filter_empty_lines_keeps_non_empty_in_order_with_numero() -> None:
+    """UI-03: surviving lines keep their ``numero`` and original order."""
+    lines = [
+        Line(numero=3, texto="terceira"),
+        Line(numero=4, texto="  "),
+        Line(numero=5, texto="quinta"),
+    ]
+
+    result = filter_empty_lines(lines)
+
+    assert [line.numero for line in result] == [3, 5]
+    assert [line.texto for line in result] == ["terceira", "quinta"]
+
+
+def test_filter_empty_lines_returns_empty_for_all_empty_input() -> None:
+    """UI-03: an all-empty input yields an empty list."""
+    lines = [Line(numero=1, texto=""), Line(numero=2, texto="   ")]
+
+    assert filter_empty_lines(lines) == []

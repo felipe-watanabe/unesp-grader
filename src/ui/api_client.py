@@ -12,7 +12,7 @@ from typing import Any
 
 import httpx
 
-from src.ui.models import HealthInfo
+from src.ui.models import HealthInfo, Line
 
 DEFAULT_API_BASE_URL = "http://127.0.0.1:8000/api/v1"
 UNREACHABLE_MESSAGE = (
@@ -42,6 +42,11 @@ def _detail_from_response(response: httpx.Response) -> str | None:
         if isinstance(detail, str):
             return detail
     return None
+
+
+def filter_empty_lines(lines: list[Line]) -> list[Line]:
+    """Drop lines whose ``texto`` is empty or whitespace-only, preserving order."""
+    return [line for line in lines if line.texto.strip()]
 
 
 class ApiClient:
