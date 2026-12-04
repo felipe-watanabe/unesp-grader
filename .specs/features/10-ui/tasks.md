@@ -347,16 +347,16 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] An optional multi-file answer-key uploader (PDF/image) is provided; **Transcrever espelho** calls `client.transcribe(document_type="answer_key", files=...)` and renders its editable transcription alongside the response transcription (UI-05)
-- [ ] A `st.number_input` captures `max_score` (`> 0`) per confirmed question (UI-06)
-- [ ] **Avaliar** builds the edited `Transcription` for the response (and answer key when present) via `filter_empty_lines` (empty lines dropped, `total_linhas_validas`/`observacoes_visuais` passed through), then builds an `EvaluationRequest` and calls `client.evaluate(...)`; the result is stored in `st.session_state`
-- [ ] The `EvaluationRequest` maps each confirmed question to `ConfirmedQuestion(label, statement, max_score)` and carries the document ids + edited transcriptions
-- [ ] Results render per question: step-by-step feedback (title, maximum/awarded points, rationale), partial credit, and score (UI-07)
-- [ ] Model- and student-supplied text (feedback, rationale, transcription) is rendered with safe widgets (`st.text`/`st.markdown` with `unsafe_allow_html=False`; never `unsafe_allow_html=True`) so untrusted content cannot inject HTML/JS
-- [ ] When `result.key_source == AI_DERIVED` (or `derived_answer` present), the AI-derived answer is displayed per question (UI-07)
-- [ ] A backend/connection failure surfaces a pt-BR `st.error` (no traceback)
-- [ ] Every label, heading, and message is pt-BR
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] An optional multi-file answer-key uploader (PDF/image) is provided; **Transcrever espelho** calls `client.transcribe(document_type="answer_key", files=...)` and renders its editable transcription alongside the response transcription (UI-05)
+- [x] A `st.number_input` captures `max_score` (`> 0`) per confirmed question (UI-06)
+- [x] **Avaliar** builds the edited `Transcription` for the response (and answer key when present) via `filter_empty_lines` (empty lines dropped, `total_linhas_validas`/`observacoes_visuais` passed through), then builds an `EvaluationRequest` and calls `client.evaluate(...)`; the result is stored in `st.session_state`
+- [x] The `EvaluationRequest` maps each confirmed question to `ConfirmedQuestion(label, statement, max_score)` and carries the document ids + edited transcriptions
+- [x] Results render per question: step-by-step feedback (title, maximum/awarded points, rationale), partial credit, and score (UI-07)
+- [x] Model- and student-supplied text (feedback, rationale, transcription) is rendered with safe widgets (`st.text`/`st.markdown` with `unsafe_allow_html=False`; never `unsafe_allow_html=True`) so untrusted content cannot inject HTML/JS
+- [x] When `result.key_source == AI_DERIVED` (or `derived_answer` present), the AI-derived answer is displayed per question (UI-07)
+- [x] A backend/connection failure surfaces a pt-BR `st.error` (no traceback)
+- [x] Every label, heading, and message is pt-BR
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile

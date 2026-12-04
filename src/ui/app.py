@@ -11,8 +11,24 @@ from typing import Any
 
 import streamlit as st
 
-from src.ui.api_client import GENERIC_ERROR_MESSAGE, ApiClient, ApiError, FilePayload
-from src.ui.models import DetectedQuestion, Line, TranscriptionResponse
+from src.ui.api_client import (
+    GENERIC_ERROR_MESSAGE,
+    ApiClient,
+    ApiError,
+    FilePayload,
+    filter_empty_lines,
+)
+from src.ui.models import (
+    AI_DERIVED,
+    ConfirmedQuestion,
+    DetectedQuestion,
+    EvaluationRequest,
+    EvaluationResponse,
+    Line,
+    QuestionResult,
+    Transcription,
+    TranscriptionResponse,
+)
 
 MODE_QUESTION = "Questão Dissertativa"
 MODE_ESSAY = "Redação UNESP"
@@ -28,6 +44,8 @@ STATE_STATEMENT = "statement_transcription"
 STATE_STATEMENT_MODE = "statement_mode"
 STATE_STATEMENT_TEXT = "statement_text"
 STATE_CONFIRMED = "confirmed_questions"
+STATE_ANSWER_KEY = "answer_key_transcription"
+STATE_EVALUATION = "evaluation_response"
 
 UPLOAD_TYPES = ["pdf", "png", "jpg", "jpeg"]
 
@@ -49,6 +67,9 @@ def main() -> None:
     st.caption("Correção de questões dissertativas da segunda fase da UNESP.")
     _render_response_step(client)
     _render_statement_step(client)
+    _render_answer_key_step(client)
+    response_lines, answer_key_lines = _render_transcriptions()
+    _render_evaluate_step(client, response_lines, answer_key_lines)
 
 
 def _call[T](action: Callable[[], T]) -> T | None:
@@ -116,10 +137,9 @@ def _render_response_step(client: ApiClient) -> None:
         if response is not None:
             st.session_state[STATE_RESPONSE] = response
             st.session_state[STATE_RESPONSE_FILES] = files
+            st.session_state.pop(STATE_EVALUATION, None)
 
-    response = st.session_state.get(STATE_RESPONSE)
-    if isinstance(response, TranscriptionResponse):
-        _render_transcription_editor(response, key=f"response_editor_{response.document_id}")
+    if _response_from_state() is not None:
         st.checkbox(
             "O enunciado já está na resposta do aluno",
             key=STATE_EMBEDDED,
@@ -160,6 +180,7 @@ def _render_statement_step(client: ApiClient) -> None:
             statement = _call(lambda: client.transcribe(document_type="statement", files=files))
             if statement is not None:
                 st.session_state[STATE_STATEMENT] = statement
+                st.session_state.pop(STATE_EVALUATION, None)
     else:
         if not st.session_state.get(STATE_EMBEDDED, False):
             st.info("Marque «O enunciado já está na resposta do aluno» na etapa de resposta.")
@@ -175,6 +196,7 @@ def _render_statement_step(client: ApiClient) -> None:
             statement = _call(lambda: client.transcribe(document_type="statement", files=files))
             if statement is not None:
                 st.session_state[STATE_STATEMENT] = statement
+                st.session_state.pop(STATE_EVALUATION, None)
 
     statement = _statement_from_state()
     if statement is None:
@@ -189,6 +211,7 @@ def _on_statement_mode_change() -> None:
     """Keep the embedded checkbox and the statement state aligned with the mode."""
     st.session_state[STATE_STATEMENT] = None
     st.session_state[STATE_CONFIRMED] = []
+    st.session_state.pop(STATE_EVALUATION, None)
     st.session_state[STATE_EMBEDDED] = (
         st.session_state.get(STATE_STATEMENT_MODE) == STATEMENT_EMBEDDED
     )
@@ -237,6 +260,194 @@ def _render_question_checklist(statement: TranscriptionResponse) -> None:
     st.session_state[STATE_CONFIRMED] = confirmed
     if not confirmed:
         st.warning("Confirme pelo menos uma questão para continuar.")
+
+
+def _render_answer_key_step(client: ApiClient) -> None:
+    st.subheader("Espelho de resposta (opcional)")
+    st.caption("Sem espelho, a resposta correta será derivada por IA.")
+    uploaded = st.file_uploader(
+        "Envie uma ou mais páginas do espelho (PDF ou imagem)",
+        type=UPLOAD_TYPES,
+        accept_multiple_files=True,
+        key="answer_key_files",
+    )
+    files = _file_payloads(uploaded) if uploaded else []
+    if st.button("Transcrever espelho", key="transcribe_answer_key", disabled=not files):
+        answer_key = _call(lambda: client.transcribe(document_type="answer_key", files=files))
+        if answer_key is not None:
+            st.session_state[STATE_ANSWER_KEY] = answer_key
+            st.session_state.pop(STATE_EVALUATION, None)
+
+
+def _render_transcriptions() -> tuple[list[Line] | None, list[Line] | None]:
+    response = _response_from_state()
+    if response is None:
+        st.info("Transcreva a resposta do aluno para continuar.")
+        return None, None
+
+    answer_key = _answer_key_from_state()
+    st.subheader("Transcrições")
+    st.caption("Revise as linhas transcritas antes de avaliar.")
+    response_column, answer_key_column = st.columns(2)
+    with response_column:
+        st.markdown("**Resposta do aluno**")
+        response_lines = _render_transcription_editor(
+            response, key=f"response_editor_{response.document_id}"
+        )
+    answer_key_lines: list[Line] | None = None
+    with answer_key_column:
+        st.markdown("**Espelho de resposta**")
+        if answer_key is None:
+            st.info("Nenhum espelho enviado: a resposta correta será derivada por IA.")
+        else:
+            answer_key_lines = _render_transcription_editor(
+                answer_key, key=f"answer_key_editor_{answer_key.document_id}"
+            )
+    return response_lines, answer_key_lines
+
+
+def _render_evaluate_step(
+    client: ApiClient,
+    response_lines: list[Line] | None,
+    answer_key_lines: list[Line] | None,
+) -> None:
+    st.subheader("Avaliação")
+    confirmed = _confirmed_questions()
+    max_scores: dict[str, float] = {}
+    if confirmed:
+        st.caption("Informe a pontuação máxima de cada questão.")
+        for question in confirmed:
+            max_scores[question.label] = st.number_input(
+                f"Pontuação máxima da questão {question.label}",
+                min_value=0.0,
+                max_value=100.0,
+                value=1.0,
+                step=0.5,
+                key=f"max_score_{question.label}",
+            )
+        if any(score <= 0 for score in max_scores.values()):
+            st.warning("A pontuação máxima deve ser maior que zero.")
+    else:
+        st.warning("Confirme pelo menos uma questão para habilitar a avaliação.")
+
+    response = _response_from_state()
+    can_evaluate = (
+        response is not None
+        and response_lines is not None
+        and bool(confirmed)
+        and all(score > 0 for score in max_scores.values())
+    )
+    if st.button("Avaliar", type="primary", key="evaluate", disabled=not can_evaluate):
+        if response is None or response_lines is None:
+            st.error(GENERIC_ERROR_MESSAGE)
+        else:
+            request = _build_evaluation_request(
+                response=response,
+                response_lines=response_lines,
+                answer_key=_answer_key_from_state(),
+                answer_key_lines=answer_key_lines,
+                confirmed=confirmed,
+                max_scores=max_scores,
+            )
+            evaluation = _call(lambda: client.evaluate(request))
+            if evaluation is not None:
+                st.session_state[STATE_EVALUATION] = evaluation
+
+    evaluation = st.session_state.get(STATE_EVALUATION)
+    if isinstance(evaluation, EvaluationResponse):
+        _render_results(evaluation)
+
+
+def _build_evaluation_request(
+    *,
+    response: TranscriptionResponse,
+    response_lines: list[Line],
+    answer_key: TranscriptionResponse | None,
+    answer_key_lines: list[Line] | None,
+    confirmed: list[DetectedQuestion],
+    max_scores: dict[str, float],
+) -> EvaluationRequest:
+    mode = st.session_state.get(STATE_STATEMENT_MODE, STATEMENT_TEXT)
+    statement = _statement_from_state()
+    statement_document_id = (
+        None if mode == STATEMENT_TEXT or statement is None else statement.document_id
+    )
+    answer_key_transcription = (
+        None
+        if answer_key is None or answer_key_lines is None
+        else _build_transcription(answer_key, answer_key_lines)
+    )
+    return EvaluationRequest(
+        response_document_id=response.document_id,
+        statement_document_id=statement_document_id,
+        answer_key_document_id=None if answer_key is None else answer_key.document_id,
+        response_transcription=_build_transcription(response, response_lines),
+        answer_key_transcription=answer_key_transcription,
+        questions=[
+            ConfirmedQuestion(
+                label=question.label,
+                statement=question.texto,
+                max_score=max_scores[question.label],
+            )
+            for question in confirmed
+        ],
+    )
+
+
+def _build_transcription(source: TranscriptionResponse, edited: list[Line]) -> Transcription:
+    """Drop empty edited lines, keeping the declared totals untouched."""
+    return Transcription(
+        linhas=filter_empty_lines(edited),
+        total_linhas_validas=source.transcription.total_linhas_validas,
+        observacoes_visuais=list(source.transcription.observacoes_visuais),
+    )
+
+
+def _render_results(evaluation: EvaluationResponse) -> None:
+    st.subheader("Resultados")
+    st.caption(f"Registro {evaluation.record_id}")
+    st.metric(
+        "Nota total",
+        f"{evaluation.result.total_score:.2f} de {evaluation.result.total_max_score:.2f}",
+    )
+    for question in evaluation.result.questions:
+        _render_question_result(question)
+
+
+def _render_question_result(question: QuestionResult) -> None:
+    with st.expander(
+        f"Questão {question.label} — {question.score:.2f} de {question.max_score:.2f}",
+        expanded=True,
+    ):
+        if question.key_source == AI_DERIVED or question.derived_answer is not None:
+            st.markdown("**Resposta correta derivada por IA**")
+            st.text(question.derived_answer or "")
+        for step in question.steps:
+            st.markdown(
+                f"**Etapa {step.step}: {step.title}**",
+                unsafe_allow_html=False,
+            )
+            st.caption(f"Pontuação parcial: {step.awarded_points:.2f} de {step.maximum_points:.2f}")
+            st.markdown(step.rationale, unsafe_allow_html=False)
+        st.markdown("**Parecer final**")
+        st.markdown(question.feedback, unsafe_allow_html=False)
+
+
+def _confirmed_questions() -> list[DetectedQuestion]:
+    questions = st.session_state.get(STATE_CONFIRMED)
+    if not isinstance(questions, list):
+        return []
+    return [question for question in questions if isinstance(question, DetectedQuestion)]
+
+
+def _response_from_state() -> TranscriptionResponse | None:
+    response = st.session_state.get(STATE_RESPONSE)
+    return response if isinstance(response, TranscriptionResponse) else None
+
+
+def _answer_key_from_state() -> TranscriptionResponse | None:
+    answer_key = st.session_state.get(STATE_ANSWER_KEY)
+    return answer_key if isinstance(answer_key, TranscriptionResponse) else None
 
 
 def _render_transcription_editor(response: TranscriptionResponse, *, key: str) -> list[Line]:
