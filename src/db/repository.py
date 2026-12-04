@@ -6,10 +6,13 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiosqlite
 import platformdirs
+
+from src.pipeline.transcriber import Transcription
 
 # The single writer for the process: every write method acquires this lock so
 # concurrent tasks never interleave a multi-statement write.
@@ -109,7 +112,6 @@ async def _migrate(conn: aiosqlite.Connection) -> None:
         await conn.commit()
 
 
-
 def get_data_dir() -> Path:
     """Return the per-user data directory that holds the database and uploads."""
     return Path(platformdirs.user_data_dir("unesp-grader"))
@@ -166,6 +168,42 @@ class Repository:
         except Exception:
             return False
         return True
+
+    def _connection(self) -> aiosqlite.Connection:
+        """Return the open connection, or fail when ``connect()`` was not called."""
+        if self._conn is None:
+            raise RuntimeError("Repository não está conectado; chame connect() antes de usá-lo.")
+        return self._conn
+
+    async def get_cached_transcription(self, cache_key: str) -> Transcription | None:
+        """Return the cached transcription for ``cache_key``, or ``None`` on a miss."""
+        conn = self._connection()
+        async with conn.execute(
+            "SELECT transcription_json FROM transcription_cache WHERE cache_key = ?",
+            (cache_key,),
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            return None
+        return Transcription.model_validate_json(str(row[0]))
+
+    async def put_cached_transcription(self, cache_key: str, transcription: Transcription) -> None:
+        """Store the transcription for ``cache_key``, replacing any previous entry."""
+        conn = self._connection()
+        payload = transcription.model_dump_json()
+        created_at = datetime.now(UTC).isoformat()
+        async with self._write_lock:
+            await conn.execute(
+                """
+                INSERT INTO transcription_cache (cache_key, transcription_json, created_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(cache_key) DO UPDATE SET
+                    transcription_json = excluded.transcription_json,
+                    created_at = excluded.created_at
+                """,
+                (cache_key, payload, created_at),
+            )
+            await conn.commit()
 
 
 @asynccontextmanager

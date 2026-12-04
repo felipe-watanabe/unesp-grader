@@ -18,6 +18,7 @@ from src.db.repository import (
     get_uploads_dir,
     open_repository,
 )
+from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 pytestmark = pytest.mark.integration
 
@@ -131,3 +132,67 @@ async def test_newer_schema_version_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(SchemaVersionError):
         await Repository(db_path).connect()
+
+
+def _transcription() -> Transcription:
+    return Transcription(
+        linhas=[
+            TranscriptionLine(numero=1, texto="Primeira linha"),
+            TranscriptionLine(numero=2, texto="[RASURA] segunda linha"),
+        ],
+        total_linhas_validas=2,
+        observacoes_visuais=["Figura no canto superior"],
+    )
+
+
+async def test_put_then_get_round_trips_all_fields(tmp_path: Path) -> None:
+    """PERS-02/03: a cache hit returns the transcription with every field intact."""
+    transcription = _transcription()
+
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        await repository.put_cached_transcription("key:1", transcription)
+        cached = await repository.get_cached_transcription("key:1")
+
+    assert cached == transcription
+    assert cached is not None
+    assert cached.linhas[0].numero == 1
+    assert cached.linhas[1].texto == "[RASURA] segunda linha"
+    assert cached.total_linhas_validas == 2
+    assert cached.observacoes_visuais == ["Figura no canto superior"]
+
+
+async def test_get_absent_key_returns_none(tmp_path: Path) -> None:
+    """PERS-02: a cache miss returns ``None`` without invoking OCR."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        assert await repository.get_cached_transcription("missing") is None
+
+
+async def test_putting_the_same_key_twice_returns_the_latest(tmp_path: Path) -> None:
+    """PERS-02: re-putting a key overwrites the previous transcription."""
+    first = _transcription()
+    second = Transcription(
+        linhas=[TranscriptionLine(numero=1, texto="Resposta revisada")],
+        total_linhas_validas=1,
+    )
+
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        await repository.put_cached_transcription("key:1", first)
+        await repository.put_cached_transcription("key:1", second)
+        cached = await repository.get_cached_transcription("key:1")
+
+    assert cached == second
+    assert cached != first
+
+
+async def test_empty_transcription_round_trips(tmp_path: Path) -> None:
+    """PERS-02: a transcription with no lines round-trips unchanged."""
+    empty = Transcription(linhas=[], total_linhas_validas=0)
+
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        await repository.put_cached_transcription("key:empty", empty)
+        cached = await repository.get_cached_transcription("key:empty")
+
+    assert cached == empty
+    assert cached is not None
+    assert cached.linhas == []
+    assert cached.observacoes_visuais == []

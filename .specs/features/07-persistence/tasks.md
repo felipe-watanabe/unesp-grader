@@ -249,12 +249,12 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `async get_cached_transcription(cache_key: str) -> Transcription | None` returns the `Transcription` for the key, or `None` on a miss (no OCR invocation anywhere in the path)
-- [ ] `async put_cached_transcription(cache_key: str, transcription: Transcription) -> None` upserts the transcription (serialized via `transcription.model_dump_json()`) under the key, acquiring the single-writer lock
-- [ ] A cache hit round-trips all fields (`linhas`, `total_linhas_validas`, `observacoes_visuais`) via `Transcription.model_validate_json`
-- [ ] Integration tests written (in `tests/test_repository.py`, `Transcription` fixtures built in-test): 4 test cases — put then get returns an equal `Transcription` (all fields); get on an absent key returns `None`; putting the same key twice makes get return the latest; an empty transcription (`linhas=[]`) round-trips — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `async get_cached_transcription(cache_key: str) -> Transcription | None` returns the `Transcription` for the key, or `None` on a miss (no OCR invocation anywhere in the path)
+- [x] `async put_cached_transcription(cache_key: str, transcription: Transcription) -> None` upserts the transcription (serialized via `transcription.model_dump_json()`) under the key, acquiring the single-writer lock
+- [x] A cache hit round-trips all fields (`linhas`, `total_linhas_validas`, `observacoes_visuais`) via `Transcription.model_validate_json`
+- [x] Integration tests written (in `tests/test_repository.py`, `Transcription` fixtures built in-test): 4 test cases — put then get returns an equal `Transcription` (all fields); get on an absent key returns `None`; putting the same key twice makes get return the latest; an empty transcription (`linhas=[]`) round-trips — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build
