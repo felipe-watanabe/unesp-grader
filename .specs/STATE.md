@@ -59,11 +59,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform through 07-persistence complete (verified PASS); 08-export next
-- **Completed**: 01-platform … 07-persistence committed + Verifier PASS; spec/design/tasks for all 10 validated
-- **In-progress** (file:line): none
-- **Test execution**: green — 260 tests (221 unit + 39 integration)
-- **Next step**: Begin 08-export Execute (Phase 1: report content & Markdown renderer)
+- **Phase / Task**: Execute in progress — 01-platform … 07-persistence complete (verified PASS); 08-export Phase 1 (T1–T3) committed, Phase 2 (T4–T5) worker dispatched (in flight)
+- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence committed + Verifier PASS. 08-export T1–T3 committed (`0cb4ca9`, `bddbb89`, `482fc12`): report constants, IR + builder, Markdown renderer (22 tests).
+- **In-progress** (file:line): 08-export Phase 2 (T4 `_safe_pdf_text` glyph fallback, T5 `render_pdf` via fpdf2) — subagent `ses_dc129b100ffegrsHf0wjtBXDnI` dispatched, result not yet received.
+- **Test execution**: green — 260 tests (221 unit + 39 integration) through 07-persistence; 08-export tests authored but not yet executed.
+- **Next step** (on resume): (1) receive/check the 08-export Phase 2 subagent result; (2) dispatch 08-export Test Execution (T6–T7); (3) dispatch 08-export Verifier; (4) proceed to 09-api then 10-ui.
 - **Blockers**: none
-- **Uncommitted files**: none (committing validation.md + lessons now)
+- **Uncommitted files**: none (tree clean)
 - **Branch**: main
