@@ -111,8 +111,10 @@ async def _validation_error_handler(request: Request, exc: Exception) -> JSONRes
 
 def _request_validation_detail(exc: RequestValidationError) -> str:
     """Pick a pt-BR message for the invalid field, defaulting to a generic one."""
-    locations = {str(part) for error in exc.errors() for part in error.get("loc", ())}
-    if "max_score" in locations:
+    errors = exc.errors()
+    locations = {str(part) for error in errors for part in error.get("loc", ())}
+    messages = " ".join(str(error.get("msg", "")) for error in errors)
+    if "max_score" in locations or "pontuação máxima" in messages:
         return "Informe a pontuação máxima da questão."
     if "format" in locations:
         return "Formato inválido. Use 'pdf' ou 'md'."
