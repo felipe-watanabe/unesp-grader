@@ -14,8 +14,11 @@ from src.db.repository import (
     SCHEMA_VERSION,
     DocumentRecord,
     FileRecord,
+    QuestionRecord,
     Repository,
     SchemaVersionError,
+    SessionRecord,
+    SessionSummary,
     get_data_dir,
     get_db_path,
     get_uploads_dir,
@@ -750,3 +753,133 @@ async def test_create_session_without_questions_persists_documents(tmp_path: Pat
     assert Transcription.model_validate_json(str(row[1])) == transcription
     assert question_count == 0
     assert result_count == 0
+
+
+async def _build_full_session(
+    repository: Repository,
+    *,
+    created_at: str | None = None,
+    results: list[QuestionResult] | None = None,
+) -> int:
+    response_doc = await repository.save_document(
+        kind="response", files=[_stored_file("resposta.png", "a" * 64)]
+    )
+    statement_doc = await repository.save_document(
+        kind="statement", files=[_stored_file("enunciado.png", "b" * 64)]
+    )
+    answer_key_doc = await repository.save_document(
+        kind="answer_key", files=[_stored_file("gabarito.png", "c" * 64)]
+    )
+    return await repository.create_session(
+        response_document_id=response_doc,
+        statement_document_id=statement_doc,
+        answer_key_document_id=answer_key_doc,
+        response_transcription=_transcription(),
+        statement_transcription=Transcription(
+            linhas=[TranscriptionLine(numero=1, texto="Enunciado")],
+            total_linhas_validas=1,
+        ),
+        answer_key_transcription=Transcription(
+            linhas=[TranscriptionLine(numero=1, texto="Gabarito")],
+            total_linhas_validas=1,
+        ),
+        questions=_questions(),
+        response_sections={"1": "resposta 1", "2": "resposta 2"},
+        answer_key_sections={"1": "gabarito 1"},
+        results=(
+            results
+            if results is not None
+            else [
+                _result("1", key_source=KeySource.UPLOADED, derived_answer="42", score=1.5),
+                _result("2", key_source=KeySource.AI_DERIVED, score=0.5),
+            ]
+        ),
+        created_at=created_at,
+    )
+
+
+async def test_list_sessions_returns_newest_first_with_total_scores(tmp_path: Path) -> None:
+    """PERS-09: history lists sessions newest-first with summed scores."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        first = await _build_full_session(
+            repository,
+            created_at="2026-01-01T00:00:00+00:00",
+            results=[_result("1", score=1.5), _result("2", score=0.5)],
+        )
+        second = await _build_full_session(
+            repository,
+            created_at="2026-02-01T00:00:00+00:00",
+            results=[_result("1", score=2.0), _result("2", score=1.0)],
+        )
+        summaries = await repository.list_sessions()
+
+    assert len(summaries) == 2
+    assert all(isinstance(summary, SessionSummary) for summary in summaries)
+    assert [summary.id for summary in summaries] == [second, first]
+    assert summaries[0].created_at == "2026-02-01T00:00:00+00:00"
+    assert summaries[0].total_score == 3.0
+    assert summaries[1].total_score == 2.0
+
+
+async def test_list_sessions_empty_database_returns_empty_list(tmp_path: Path) -> None:
+    """PERS-09: an empty database has no history."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        assert await repository.list_sessions() == []
+
+
+async def test_get_session_returns_full_record(tmp_path: Path) -> None:
+    """PERS-09: retrieving a session returns documents, transcriptions, and results."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        session_id = await _build_full_session(repository)
+        record = await repository.get_session(session_id)
+
+    assert isinstance(record, SessionRecord)
+    assert record is not None
+    assert record.id == session_id
+    assert record.created_at != ""
+    assert record.response_document is not None
+    assert record.response_document.kind == "response"
+    assert len(record.response_document.files) == 1
+    assert record.response_document.files[0].original_filename == "resposta.png"
+    assert record.statement_document is not None
+    assert record.statement_document.kind == "statement"
+    assert record.answer_key_document is not None
+    assert record.answer_key_document.kind == "answer_key"
+    assert record.response_transcription == _transcription()
+    assert record.statement_transcription is not None
+    assert record.statement_transcription.linhas[0].texto == "Enunciado"
+    assert record.answer_key_transcription is not None
+    assert record.answer_key_transcription.linhas[0].texto == "Gabarito"
+    assert [question.label for question in record.questions] == ["1", "2"]
+    assert [question.text for question in record.questions] == ["Questão um", "Questão dois"]
+    assert [result.label for result in record.results] == ["1", "2"]
+    assert record.results[0].key_source is KeySource.UPLOADED
+    assert record.results[0].derived_answer == "42"
+    assert record.results[0].score == 1.5
+    assert record.results[0].max_score == 2.0
+    assert record.results[0].steps[0].awarded_points == 1.5
+    assert record.results[0].steps[0].rationale == "Dedução correta"
+    assert record.results[0].feedback == "Bom trabalho."
+    assert record.results[1].key_source is KeySource.AI_DERIVED
+    assert record.results[1].derived_answer is None
+
+
+async def test_get_session_returns_matched_question_sections(tmp_path: Path) -> None:
+    """PERS-06/09: each stored question keeps its matched content sections."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        session_id = await _build_full_session(repository)
+        record = await repository.get_session(session_id)
+
+    assert record is not None
+    assert all(isinstance(question, QuestionRecord) for question in record.questions)
+    sections = {
+        question.label: (question.response_section, question.answer_key_section)
+        for question in record.questions
+    }
+    assert sections == {"1": ("resposta 1", "gabarito 1"), "2": ("resposta 2", None)}
+
+
+async def test_get_session_unknown_id_returns_none(tmp_path: Path) -> None:
+    """PERS-09: an unknown session id resolves to no record."""
+    async with open_repository(tmp_path / "db.sqlite") as repository:
+        assert await repository.get_session(9999) is None

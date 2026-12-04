@@ -388,14 +388,14 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `@dataclass(frozen=True) QuestionRecord` defined (`label: str`, `text: str`, `response_section: str`, `answer_key_section: str | None`)
-- [ ] `@dataclass(frozen=True) SessionSummary` defined (`id: int`, `created_at: str`, `total_score: float`)
-- [ ] `@dataclass(frozen=True) SessionRecord` defined (`id: int`, `created_at: str`, `response_document: DocumentRecord | None`, `statement_document: DocumentRecord | None`, `answer_key_document: DocumentRecord | None`, `response_transcription: Transcription | None`, `statement_transcription: Transcription | None`, `answer_key_transcription: Transcription | None`, `questions: list[QuestionRecord]`, `results: list[QuestionResult]`)
-- [ ] `async list_sessions() -> list[SessionSummary]` returns sessions newest-first (reverse insertion order) with `total_score` = `sum(score)` over the session's results (`0.0` when none)
-- [ ] `async get_session(session_id: int) -> SessionRecord | None` returns the full record — document refs (+ ordered files), deserialized transcriptions, `questions` (each `QuestionRecord` carrying its matched `response_section` and `answer_key_section`), and `results` (each `QuestionResult` reconstructed with its label from the linked question, `steps` from `steps_json`, and `key_source` from its string value) — or `None` for an unknown id
-- [ ] Integration tests written (in `tests/test_repository.py`): 5 test cases — after two `create_session` calls, `list_sessions()` returns them newest-first with correct `total_score`; `list_sessions()` on an empty DB returns `[]`; `get_session(id)` returns the full record with documents/questions/results; `get_session(id)` returns each question's matched `response_section` and `answer_key_section`; `get_session(unknown)` returns `None` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `@dataclass(frozen=True) QuestionRecord` defined (`label: str`, `text: str`, `response_section: str`, `answer_key_section: str | None`)
+- [x] `@dataclass(frozen=True) SessionSummary` defined (`id: int`, `created_at: str`, `total_score: float`)
+- [x] `@dataclass(frozen=True) SessionRecord` defined (`id: int`, `created_at: str`, `response_document: DocumentRecord | None`, `statement_document: DocumentRecord | None`, `answer_key_document: DocumentRecord | None`, `response_transcription: Transcription | None`, `statement_transcription: Transcription | None`, `answer_key_transcription: Transcription | None`, `questions: list[QuestionRecord]`, `results: list[QuestionResult]`)
+- [x] `async list_sessions() -> list[SessionSummary]` returns sessions newest-first (reverse insertion order) with `total_score` = `sum(score)` over the session's results (`0.0` when none)
+- [x] `async get_session(session_id: int) -> SessionRecord | None` returns the full record — document refs (+ ordered files), deserialized transcriptions, `questions` (each `QuestionRecord` carrying its matched `response_section` and `answer_key_section`), and `results` (each `QuestionResult` reconstructed with its label from the linked question, `steps` from `steps_json`, and `key_source` from its string value) — or `None` for an unknown id
+- [x] Integration tests written (in `tests/test_repository.py`): 5 test cases — after two `create_session` calls, `list_sessions()` returns them newest-first with correct `total_score`; `list_sessions()` on an empty DB returns `[]`; `get_session(id)` returns the full record with documents/questions/results; `get_session(id)` returns each question's matched `response_section` and `answer_key_section`; `get_session(unknown)` returns `None` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build

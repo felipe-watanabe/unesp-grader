@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import aiosqlite
 import platformdirs
 
-from src.pipeline.evaluator import QuestionResult
+from src.pipeline.evaluator import KeySource, QuestionResult, StepFeedback
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription
 
@@ -156,6 +156,41 @@ class DocumentRecord:
     id: int
     kind: str
     files: tuple[FileRecord, ...]
+
+
+@dataclass(frozen=True)
+class QuestionRecord:
+    """A stored question with its matched content sections."""
+
+    label: str
+    text: str
+    response_section: str
+    answer_key_section: str | None
+
+
+@dataclass(frozen=True)
+class SessionSummary:
+    """One row of the session history list."""
+
+    id: int
+    created_at: str
+    total_score: float
+
+
+@dataclass(frozen=True)
+class SessionRecord:
+    """A full stored grading session."""
+
+    id: int
+    created_at: str
+    response_document: DocumentRecord | None
+    statement_document: DocumentRecord | None
+    answer_key_document: DocumentRecord | None
+    response_transcription: Transcription | None
+    statement_transcription: Transcription | None
+    answer_key_transcription: Transcription | None
+    questions: list[QuestionRecord]
+    results: list[QuestionResult]
 
 
 class Repository:
@@ -459,6 +494,123 @@ class Repository:
                 await conn.rollback()
                 raise
         return session_id
+
+    async def _optional_document(self, document_id: int | None) -> DocumentRecord | None:
+        """Return the document for ``document_id``, or ``None`` when it is null."""
+        if document_id is None:
+            return None
+        return await self.get_document(int(document_id))
+
+    async def list_sessions(self) -> list[SessionSummary]:
+        """Return every session newest-first with its summed total score."""
+        conn = self._connection()
+        async with conn.execute(
+            """
+            SELECT s.id, s.created_at, COALESCE(SUM(qr.score), 0.0) AS total_score
+            FROM sessions AS s
+            LEFT JOIN question_results AS qr ON qr.session_id = s.id
+            GROUP BY s.id
+            ORDER BY s.id DESC
+            """
+        ) as cursor:
+            rows = list(await cursor.fetchall())
+        return [
+            SessionSummary(
+                id=int(row[0]),
+                created_at=str(row[1]),
+                total_score=float(row[2]),
+            )
+            for row in rows
+        ]
+
+    async def get_session(self, session_id: int) -> SessionRecord | None:
+        """Return the full session record, or ``None`` for an unknown id."""
+        conn = self._connection()
+        async with conn.execute(
+            """
+            SELECT created_at, response_document_id, statement_document_id,
+                   answer_key_document_id, response_transcription_json,
+                   statement_transcription_json, answer_key_transcription_json
+            FROM sessions
+            WHERE id = ?
+            """,
+            (session_id,),
+        ) as cursor:
+            session_row = await cursor.fetchone()
+        if session_row is None:
+            return None
+
+        response_document = await self._optional_document(session_row[1])
+        statement_document = await self._optional_document(session_row[2])
+        answer_key_document = await self._optional_document(session_row[3])
+        statement_transcription = (
+            Transcription.model_validate_json(str(session_row[5]))
+            if session_row[5] is not None
+            else None
+        )
+        answer_key_transcription = (
+            Transcription.model_validate_json(str(session_row[6]))
+            if session_row[6] is not None
+            else None
+        )
+
+        async with conn.execute(
+            """
+            SELECT label, text, response_section, answer_key_section
+            FROM questions
+            WHERE session_id = ?
+            ORDER BY position, id
+            """,
+            (session_id,),
+        ) as cursor:
+            question_rows = list(await cursor.fetchall())
+        questions = [
+            QuestionRecord(
+                label=str(row[0]),
+                text=str(row[1]),
+                response_section=str(row[2]),
+                answer_key_section=str(row[3]) if row[3] is not None else None,
+            )
+            for row in question_rows
+        ]
+
+        async with conn.execute(
+            """
+            SELECT q.label, qr.key_source, qr.derived_answer, qr.score,
+                   qr.max_score, qr.steps_json, qr.feedback
+            FROM question_results AS qr
+            JOIN questions AS q ON q.id = qr.question_id
+            WHERE qr.session_id = ?
+            ORDER BY q.position, qr.id
+            """,
+            (session_id,),
+        ) as cursor:
+            result_rows = list(await cursor.fetchall())
+        results = [
+            QuestionResult(
+                label=str(row[0]),
+                key_source=KeySource(str(row[1])),
+                derived_answer=str(row[2]) if row[2] is not None else None,
+                score=float(row[3]),
+                max_score=float(row[4]),
+                steps=[StepFeedback.model_validate(step) for step in json.loads(str(row[5]))],
+                feedback=str(row[6]),
+            )
+            for row in result_rows
+        ]
+
+        return SessionRecord(
+            id=session_id,
+            created_at=str(session_row[0]),
+            response_document=response_document,
+            statement_document=statement_document,
+            answer_key_document=answer_key_document,
+            response_transcription=Transcription.model_validate_json(str(session_row[4])),
+            statement_transcription=statement_transcription,
+            answer_key_transcription=answer_key_transcription,
+            questions=questions,
+            results=results,
+        )
 
 
 @asynccontextmanager
