@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import httpx2
 import pytest
 from openai import APIStatusError
+from pydantic import BaseModel, ValidationError
 from tenacity import RetryError
 
 from src.core.config import Settings
@@ -17,6 +18,13 @@ from src.gateway.providers import OPENROUTER_REFERER, OPENROUTER_TITLE
 
 TRANSIENT_STATUSES = (429, 502, 503, 504)
 NON_TRANSIENT_STATUSES = (400, 500)
+
+
+class StructuredAnswer(BaseModel):
+    """Minimal structured payload used by the gateway tests."""
+
+    score: int
+    feedback: str
 
 
 def _status_error(status_code: int) -> APIStatusError:
@@ -151,3 +159,55 @@ async def test_retry_async_does_not_retry_non_retryable_error() -> None:
 
     assert exc_info.value.status_code == 400
     assert call.await_count == 1
+
+
+def test_build_response_format_json_schema_shape() -> None:
+    """GWAY-06: a capable endpoint gets a strict json_schema response format."""
+    result = client.build_response_format(True, StructuredAnswer)
+
+    assert result == {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "StructuredAnswer",
+            "schema": StructuredAnswer.model_json_schema(),
+            "strict": True,
+        },
+    }
+
+
+def test_build_response_format_json_object_shape() -> None:
+    """GWAY-07: a non-capable endpoint falls back to JSON mode."""
+    result = client.build_response_format(False, StructuredAnswer)
+
+    assert result == {"type": "json_object"}
+
+
+def test_parse_structured_returns_validated_model() -> None:
+    """GWAY-07: valid JSON content becomes a typed Pydantic model."""
+    parsed = client.parse_structured(
+        '{"score": 2, "feedback": "correct"}',
+        StructuredAnswer,
+    )
+
+    assert isinstance(parsed, StructuredAnswer)
+    assert parsed.score == 2
+    assert parsed.feedback == "correct"
+
+
+def test_parse_structured_rejects_invalid_json() -> None:
+    """GWAY-07: malformed JSON fails local Pydantic validation."""
+    with pytest.raises(ValidationError):
+        client.parse_structured("not json", StructuredAnswer)
+
+
+def test_parse_structured_rejects_missing_field() -> None:
+    """GWAY-07: a missing required field fails local Pydantic validation."""
+    with pytest.raises(ValidationError):
+        client.parse_structured('{"score": 2}', StructuredAnswer)
+
+
+def test_build_response_format_schema_name_is_model_class_name() -> None:
+    """GWAY-06: the json_schema name is the model class name."""
+    result = client.build_response_format(True, StructuredAnswer)
+
+    assert result["json_schema"]["name"] == "StructuredAnswer"

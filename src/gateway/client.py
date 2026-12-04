@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import TypeVar
+from typing import Any
 
 from openai import APIStatusError, AsyncOpenAI
+from pydantic import BaseModel
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from src.core.config import Settings, get_settings
@@ -18,8 +19,6 @@ from src.gateway.providers import (
 
 GATEWAY_API_KEY_NAME = "gateway_api_key"
 TRANSIENT_STATUS_CODES = frozenset({429, 502, 503, 504})
-
-T = TypeVar("T")
 
 
 def build_client(settings: Settings | None = None) -> AsyncOpenAI:
@@ -47,7 +46,7 @@ def is_retryable(exc: BaseException) -> bool:
     return isinstance(exc, APIStatusError) and exc.status_code in TRANSIENT_STATUS_CODES
 
 
-async def retry_async(
+async def retry_async[T](
     call: Callable[[], Awaitable[T]],
     *,
     max_retries: int,
@@ -70,3 +69,28 @@ async def retry_async(
     )
     result: T = await retryer(call)
     return result
+
+
+def build_response_format(
+    supports_structured_outputs: bool,
+    response_model: type[BaseModel],
+) -> dict[str, Any]:
+    """Return the wire ``response_format`` for the endpoint's capabilities."""
+    if supports_structured_outputs:
+        return {
+            "type": "json_schema",
+            "json_schema": {
+                "name": response_model.__name__,
+                "schema": response_model.model_json_schema(),
+                "strict": True,
+            },
+        }
+    return {"type": "json_object"}
+
+
+def parse_structured[TModel: BaseModel](
+    content: str,
+    response_model: type[TModel],
+) -> TModel:
+    """Validate raw model content against ``response_model``."""
+    return response_model.model_validate_json(content)

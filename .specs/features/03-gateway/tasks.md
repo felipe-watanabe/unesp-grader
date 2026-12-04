@@ -235,12 +235,12 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `build_response_format(supports_structured_outputs, response_model)` returns `{"type": "json_schema", "json_schema": {"name": <__name__>, "schema": <model_json_schema()>, "strict": True}}` when the flag is `True`
-- [ ] Returns `{"type": "json_object"}` when the flag is `False`
-- [ ] `parse_structured(content, response_model)` validates via `model_validate_json` and returns the model instance; raises Pydantic `ValidationError` on mismatch
-- [ ] Unit tests written (in `tests/test_gateway_client.py`): 6 test cases — json_schema shape correct (name/schema/strict); json_object shape correct; `parse_structured` valid JSON → model; invalid JSON → `ValidationError`; missing field → `ValidationError`; schema name equals the model class name — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 6 test cases declared (no silent deletions)
+- [x] `build_response_format(supports_structured_outputs, response_model)` returns `{"type": "json_schema", "json_schema": {"name": <__name__>, "schema": <model_json_schema()>, "strict": True}}` when the flag is `True`
+- [x] Returns `{"type": "json_object"}` when the flag is `False`
+- [x] `parse_structured(content, response_model)` validates via `model_validate_json` and returns the model instance; raises Pydantic `ValidationError` on mismatch
+- [x] Unit tests written (in `tests/test_gateway_client.py`): 6 test cases — json_schema shape correct (name/schema/strict); json_object shape correct; `parse_structured` valid JSON → model; invalid JSON → `ValidationError`; missing field → `ValidationError`; schema name equals the model class name — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
