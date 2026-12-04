@@ -191,3 +191,77 @@ def test_main_terminates_both_children_on_sigint_and_sigterm(
     assert cli.signal.SIGTERM in handlers
     api.terminate.assert_called_once()
     ui.terminate.assert_called_once()
+
+
+def test_api_only_starts_only_the_api_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    popen = make_popen([])
+    browser = Mock()
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
+    monkeypatch.setattr(cli.webbrowser, "open", browser)
+
+    cli.main(["api-only"])
+
+    assert popen.call_count == 1
+    command = list(popen.call_args.args[0])
+    assert "src.api.main:app" in command
+    assert command[command.index("--host") + 1] == "127.0.0.1"
+    assert command[command.index("--port") + 1] == "8000"
+    assert not any("streamlit" in call.args[0] for call in popen.call_args_list)
+    browser.assert_not_called()
+
+
+def test_set_secrets_prompts_and_stores_each_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompts = Mock(side_effect=["key-value", "account-value", "gateway-value"])
+    store = Mock()
+    monkeypatch.setattr(cli.getpass, "getpass", prompts)
+    monkeypatch.setattr(cli.keyring, "set_password", store)
+
+    cli.main(["set-secrets"])
+
+    assert prompts.call_count == 3
+    prompted = " ".join(call.args[0] for call in prompts.call_args_list)
+    for name in cli.SECRET_NAMES:
+        assert name in prompted
+    assert store.call_count == 3
+    stored = {call.args[1]: call.args[2] for call in store.call_args_list}
+    assert stored == {
+        "GATEWAY_API_KEY": "key-value",
+        "CF_ACCOUNT_ID": "account-value",
+        "CF_GATEWAY_ID": "gateway-value",
+    }
+    assert all(call.args[0] == "unesp-grader" for call in store.call_args_list)
+
+
+def test_set_secrets_skips_empty_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = Mock(side_effect=["", "account-value", ""])
+    store = Mock()
+    monkeypatch.setattr(cli.getpass, "getpass", prompts)
+    monkeypatch.setattr(cli.keyring, "set_password", store)
+
+    cli.main(["set-secrets"])
+
+    assert prompts.call_count == 3
+    store.assert_called_once_with("unesp-grader", "CF_ACCOUNT_ID", "account-value")
+
+
+def test_set_secrets_never_prints_credential_values(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    prompts = Mock(side_effect=["secret-key", "secret-account", "secret-gateway"])
+    input_mock = Mock(side_effect=AssertionError("input must not be used"))
+    monkeypatch.setattr(cli.getpass, "getpass", prompts)
+    monkeypatch.setattr(cli.keyring, "set_password", Mock())
+    monkeypatch.setattr("builtins.input", input_mock)
+
+    cli.main(["set-secrets"])
+
+    captured = capsys.readouterr()
+    for secret in ("secret-key", "secret-account", "secret-gateway"):
+        assert secret not in captured.out
+        assert secret not in captured.err
+    assert prompts.call_count == 3
+    input_mock.assert_not_called()

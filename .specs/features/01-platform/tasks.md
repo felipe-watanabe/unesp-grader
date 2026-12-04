@@ -212,11 +212,11 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `api-only` starts only the FastAPI server on `127.0.0.1:8000` and does not launch Streamlit
-- [ ] `set-secrets` invokes the interactive secrets manager and never prints credential values
-- [ ] Unit tests written covering each Done-when criterion - compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `api-only` starts only the FastAPI server on `127.0.0.1:8000` and does not launch Streamlit
+- [x] `set-secrets` invokes the interactive secrets manager and never prints credential values
+- [x] Unit tests written covering each Done-when criterion - compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

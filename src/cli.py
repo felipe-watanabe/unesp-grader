@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import atexit
+import getpass
 import logging
 import signal
 import subprocess
@@ -14,6 +16,7 @@ from types import FrameType
 from typing import Any, NoReturn
 
 import httpx
+import keyring
 
 API_HOST = "127.0.0.1"
 API_PORT = 8000
@@ -23,6 +26,8 @@ API_HEALTH_URL = f"http://{API_HOST}:{API_PORT}/api/v1/health"
 UI_URL = f"http://{UI_HOST}:{UI_PORT}"
 HEALTH_TIMEOUT_SECONDS = 30.0
 HEALTH_POLL_INTERVAL_SECONDS = 0.5
+SECRET_SERVICE = "unesp-grader"
+SECRET_NAMES = ("GATEWAY_API_KEY", "CF_ACCOUNT_ID", "CF_GATEWAY_ID")
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +139,32 @@ def _wait_for_shutdown() -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Dispatch the requested subcommand, defaulting to the full application."""
+    args = _build_parser().parse_args(argv)
+    if args.command == "api-only":
+        run_api_only()
+    elif args.command == "set-secrets":
+        run_set_secrets()
+    else:
+        _launch_app()
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser with the standalone subcommands."""
+    parser = argparse.ArgumentParser(
+        prog="unesp-grader",
+        description="Orquestrador local do corretor UNESP.",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    subparsers.add_parser("api-only", help="Inicia apenas o backend FastAPI.")
+    subparsers.add_parser(
+        "set-secrets",
+        help="Configura as credenciais no cofre do sistema.",
+    )
+    return parser
+
+
+def _launch_app() -> None:
     """Start the API, wait for health, start the UI, open the browser, then block."""
     global _api_process, _ui_process
 
@@ -149,3 +180,28 @@ def main(argv: list[str] | None = None) -> None:
     _open_browser(UI_URL)
     _wait_for_shutdown()
     _shutdown()
+
+
+def run_api_only() -> None:
+    """Start only the FastAPI server and block until shutdown."""
+    global _api_process
+
+    _install_lifecycle()
+    _api_process = _start_api()
+    _wait_for_shutdown()
+    _shutdown()
+
+
+def run_set_secrets() -> None:
+    """Prompt for each credential and store non-empty values in the OS keyring."""
+    for name in SECRET_NAMES:
+        value = getpass.getpass(f"{name}: ")
+        if not value:
+            print(f"{name}: valor vazio; ignorado.")
+            continue
+        try:
+            keyring.set_password(SECRET_SERVICE, name, value)
+        except keyring.errors.NoKeyringError:
+            print("Nenhum cofre de credenciais disponível; instale um backend de chaveiro.")
+            return
+        print(f"{name}: salvo com segurança.")
