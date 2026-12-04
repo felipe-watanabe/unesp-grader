@@ -59,11 +59,11 @@
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
-- **Phase / Task**: Execute in progress — 01-platform … 08-export complete (verified PASS); 09-api next.
-- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export committed + Verifier PASS. 08-export (33 unit tests; Markdown + PDF renderers, shared `ReportContent` IR, LGPD note, glyph fallback, deterministic PDF).
+- **Phase / Task**: Execute in progress — 01-platform … 09-api complete (verified PASS); 10-ui next.
+- **Completed**: 01-platform, 02-core, 03-gateway, 04-vision, 05-transcription, 06-evaluation, 07-persistence, 08-export, 09-api committed + Verifier PASS. 09-api (61 tests: 27 unit + 34 integration; schemas, safety/app shell, transcribe/evaluate/history/export endpoints).
 - **In-progress** (file:line): none.
-- **Test execution**: green — 293 tests (254 unit + 39 integration).
-- **Next step**: Begin 09-api Execute (12 dev tasks across 3 phases; see `.specs/features/09-api/tasks.md`).
+- **Test execution**: green — 354 tests (281 unit + 73 integration).
+- **Next step**: Begin 10-ui Execute (11 dev tasks across 2 phases; see `.specs/features/10-ui/tasks.md`).
 - **Blockers**: none
 - **Uncommitted files**: none (tree clean)
 - **Branch**: main
