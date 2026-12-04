@@ -47,10 +47,7 @@ def generic_error_message(log_path: Path | None = None) -> str:
     """Return the pt-BR unexpected-error message, naming the log file when known."""
     if log_path is None:
         return GENERIC_ERROR_MESSAGE
-    return (
-        "Ocorreu um erro inesperado. Detalhes foram salvos em "
-        f"{log_path} para envio ao suporte."
-    )
+    return f"Ocorreu um erro inesperado. Detalhes foram salvos em {log_path} para envio ao suporte."
 
 
 class ApiError(Exception):

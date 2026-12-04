@@ -149,9 +149,7 @@ def test_configure_is_idempotent(tmp_path: Path) -> None:
     logging_setup.configure_logging(tmp_path / "logs" / "second.log")
 
     root = logging.getLogger()
-    file_handlers = [
-        h for h in root.handlers if isinstance(h, logging_setup._AppFileHandler)
-    ]
+    file_handlers = [h for h in root.handlers if isinstance(h, logging_setup._AppFileHandler)]
     assert len(file_handlers) == 1
     assert file_handlers[0].baseFilename == str(tmp_path / "logs" / "second.log")
 
@@ -196,8 +194,6 @@ def test_configure_keeps_warnings_on_console(tmp_path: Path) -> None:
     logging_setup.configure_logging(tmp_path / "logs" / "app.log")
 
     root = logging.getLogger()
-    stderr_handlers = [
-        h for h in root.handlers if isinstance(h, logging_setup._AppStderrHandler)
-    ]
+    stderr_handlers = [h for h in root.handlers if isinstance(h, logging_setup._AppStderrHandler)]
     assert len(stderr_handlers) == 1
     assert stderr_handlers[0].level == logging.WARNING
