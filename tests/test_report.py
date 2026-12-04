@@ -16,6 +16,7 @@ from src.export.report import (
     QuestionSection,
     ReportContent,
     ReportExportError,
+    _safe_pdf_text,
     build_report_content,
     render_markdown,
 )
@@ -391,3 +392,37 @@ def test_render_markdown_escapes_markdown_syntax_in_user_text() -> None:
     assert "# Título" not in markdown
     assert "*ênfase*" not in markdown
     assert "[link](url)" not in markdown
+
+
+def test_safe_pdf_text_keeps_ascii_unchanged() -> None:
+    """EXPT-02: plain ASCII text passes through the glyph fallback unchanged."""
+    text = "Questao 1: resultado = 42 pontos (aprox.)"
+
+    assert _safe_pdf_text(text) == text
+
+
+def test_safe_pdf_text_keeps_pt_br_accents_unchanged() -> None:
+    """EXPT-02: every pt-BR accented letter is Latin-1 and survives unchanged."""
+    text = "á é í ó ú â ê ô ã õ ç ü à"
+
+    assert _safe_pdf_text(text) == text
+
+
+def test_safe_pdf_text_replaces_non_latin1_characters() -> None:
+    """EXPT-02 edge case: emoji and CJK outside Latin-1 become the safe glyph."""
+    assert _safe_pdf_text("🫀") == SAFE_GLYPH
+    assert _safe_pdf_text("漢") == SAFE_GLYPH
+    assert _safe_pdf_text("∫") == SAFE_GLYPH
+
+
+def test_safe_pdf_text_replaces_only_non_latin1_in_mixed_text() -> None:
+    """EXPT-02 edge case: only unrepresentable characters are replaced."""
+    text = "Área do triângulo 🫀 é 12 cm²"
+
+    assert _safe_pdf_text(text) == f"Área do triângulo {SAFE_GLYPH} é 12 cm²"
+
+
+def test_safe_pdf_text_returns_empty_string_for_empty_input() -> None:
+    """EXPT-02: the empty string maps to the empty string."""
+    assert _safe_pdf_text("") == ""
+

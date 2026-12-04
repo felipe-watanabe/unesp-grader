@@ -211,12 +211,12 @@ T6 -> T7
 
 **Done when**:
 
-- [ ] `_safe_pdf_text(text: str) -> str` is defined and returns `text` unchanged when every character is Latin-1-encodable
-- [ ] Each character not encodable in Latin-1 (e.g. emoji, CJK, math symbols outside Latin-1) is replaced by `SAFE_GLYPH`; all pt-BR accented letters (á é í ó ú â ê ô ã õ ç ü à) pass through unchanged
-- [ ] Empty string returns empty string
-- [ ] Unit tests written (in `tests/test_report.py`): 5 test cases — ASCII/plain text passes through unchanged; a pt-BR string with accents passes through unchanged; a string with a non-Latin-1 char (e.g. `"🫀"` or `"漢"`) is replaced by `"?"`; a mixed string replaces only the non-Latin-1 characters; the empty string returns the empty string — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `_safe_pdf_text(text: str) -> str` is defined and returns `text` unchanged when every character is Latin-1-encodable
+- [x] Each character not encodable in Latin-1 (e.g. emoji, CJK, math symbols outside Latin-1) is replaced by `SAFE_GLYPH`; all pt-BR accented letters (á é í ó ú â ê ô ã õ ç ü à) pass through unchanged
+- [x] Empty string returns empty string
+- [x] Unit tests written (in `tests/test_report.py`): 5 test cases — ASCII/plain text passes through unchanged; a pt-BR string with accents passes through unchanged; a string with a non-Latin-1 char (e.g. `"🫀"` or `"漢"`) is replaced by `"?"`; a mixed string replaces only the non-Latin-1 characters; the empty string returns the empty string — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

@@ -148,6 +148,23 @@ def _escape_markdown(text: str) -> str:
     )
 
 
+def _safe_pdf_text(text: str) -> str:
+    """Replace characters outside Latin-1 with the safe glyph.
+
+    The core PDF font only covers Latin-1, so arbitrary transcription Unicode
+    (emoji, CJK, math symbols) degrades to ``SAFE_GLYPH`` instead of raising.
+    """
+    safe_chars: list[str] = []
+    for char in text:
+        try:
+            char.encode("latin-1")
+        except UnicodeEncodeError:
+            safe_chars.append(SAFE_GLYPH)
+        else:
+            safe_chars.append(char)
+    return "".join(safe_chars)
+
+
 def render_markdown(content: ReportContent) -> str:
     """Render the report content to a pt-BR Markdown document."""
     lines: list[str] = [
