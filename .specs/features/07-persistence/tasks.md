@@ -222,12 +222,12 @@ T10 -> T11 -> T12
 
 **Done when**:
 
-- [ ] `cache_key_for(image_sha256: str, ocr_model: str, preprocessor_version: str) -> str` defined, returning a single deterministic string joining all three components with an unambiguous separator (e.g. `f"{image_sha256}:{ocr_model}:{preprocessor_version}"`)
-- [ ] The separator cannot appear inside `ocr_model` or `preprocessor_version` (both are versioned/slug-like and validated to exclude the separator, or the format is documented as unambiguous)
-- [ ] Deterministic: identical inputs always produce an identical key
-- [ ] Unit tests written (in `tests/test_cache_key.py`): 5 test cases — deterministic across two calls; different `image_sha256` → different key; different `ocr_model` → different key; different `preprocessor_version` → different key; the key contains all three components in a fixed, unambiguous order — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `cache_key_for(image_sha256: str, ocr_model: str, preprocessor_version: str) -> str` defined, returning a single deterministic string joining all three components with an unambiguous separator (e.g. `f"{image_sha256}:{ocr_model}:{preprocessor_version}"`)
+- [x] The separator cannot appear inside `ocr_model` or `preprocessor_version` (both are versioned/slug-like and validated to exclude the separator, or the format is documented as unambiguous)
+- [x] Deterministic: identical inputs always produce an identical key
+- [x] Unit tests written (in `tests/test_cache_key.py`): 5 test cases — deterministic across two calls; different `image_sha256` → different key; different `ocr_model` → different key; different `preprocessor_version` → different key; the key contains all three components in a fixed, unambiguous order — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
