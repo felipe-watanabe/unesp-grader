@@ -136,9 +136,9 @@ T4 -> T5
 - [x] `SecretNotFoundError` raised (pt-BR message naming the missing variable) when both keyring and `.env` are empty
 - [x] The secret value is never logged; it is returned only to the caller
 - [x] `keyring_backend_status() -> str` implemented: returns `"keyring"` when an OS keyring backend is available (`keyring.get_keyring()` succeeds) and `"env"` otherwise (on `keyring.errors.KeyringError`); never reads or returns a secret value
-- [x] Unit tests written (in `tests/test_secrets.py`, mocking `keyring.get_password`/`keyring.get_keyring` via `monkeypatch`): 6 test cases — keyring wins over `.env`; `NoKeyringError` → `.env`; keyring entry missing → `.env`; empty everywhere → named error; empty keyring value treated as missing; `keyring_backend_status()` returns `"keyring"`/`"env"` — compile, not executed
+- [x] Unit tests written (in `tests/test_secrets.py`, mocking `keyring.get_password`/`keyring.get_keyring` via `monkeypatch`): 7 test cases — keyring wins over `.env`; `NoKeyringError` → `.env`; keyring entry missing → `.env`; empty everywhere → named error; empty keyring value treated as missing; `keyring_backend_status()` returns `"keyring"`/`"env"`; an unrelated `KeyringError` propagates (not caught) — compile, not executed
 - [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [x] Test count: 6 test cases declared (no silent deletions)
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -162,9 +162,9 @@ T4 -> T5
 
 - [x] `check_env_permissions(env_path: Path = Path(".env")) -> None` implemented: returns immediately on non-POSIX; otherwise `os.stat` inspects the file and emits a pt-BR warning via `logging` when `stat.S_IMODE(...) & 0o077` is non-zero — never hard-fails
 - [x] `get_settings()` calls `check_env_permissions()` after loading
-- [x] Unit tests written (in `tests/test_config.py`): 4 test cases — looser-than-0600 warns; 0600 does not warn; missing file does not warn; non-POSIX is a no-op — compile, not executed
+- [x] Unit tests written (in `tests/test_config.py`): 6 test cases — looser-than-0600 warns; 0600 does not warn; missing file does not warn; non-POSIX is a no-op; group-only (`0o640`) and other-only (`0o604`) each warn — compile, not executed
 - [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [x] Test count: 4 test cases declared (no silent deletions)
+- [x] Test count: 6 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
@@ -185,7 +185,7 @@ T4 -> T5
 **Done when**:
 
 - [x] `pytest -q -m "not integration"` exits 0
-- [x] Executed count matches the 16 unit tests authored (6 + 6 + 4), no deletions or skips
+- [x] Executed count matches the 19 unit tests authored (6 + 7 + 6), no deletions or skips
 - [x] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -207,7 +207,7 @@ T4 -> T5
 **Done when**:
 
 - [x] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [x] Executed count = 16 (total authored across dev tasks); every skip justified
+- [x] Executed count = 19 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

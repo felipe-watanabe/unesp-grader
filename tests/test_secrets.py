@@ -47,6 +47,18 @@ def test_no_keyring_error_falls_back_to_env(monkeypatch: pytest.MonkeyPatch) -> 
     assert resolve_secret(SECRET_NAME) == "env-key"
 
 
+def test_unrelated_keyring_error_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CORE-04: only ``NoKeyringError`` is caught; other keyring errors propagate."""
+    def failing_get_password(service: str, name: str) -> str | None:
+        raise keyring.errors.KeyringError("backend failure")
+
+    monkeypatch.setattr(secrets.keyring, "get_password", failing_get_password)
+    monkeypatch.setattr(secrets, "get_settings", lambda: stub_settings("env-key"))
+
+    with pytest.raises(keyring.errors.KeyringError):
+        resolve_secret(SECRET_NAME)
+
+
 def test_missing_keyring_entry_falls_back_to_env(monkeypatch: pytest.MonkeyPatch) -> None:
     """Edge case: a keyring without the entry falls back to ``.env`` for that entry."""
     monkeypatch.setattr(secrets.keyring, "get_password", lambda service, name: None)

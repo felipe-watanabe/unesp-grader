@@ -132,6 +132,25 @@ def test_check_env_permissions_warns_when_looser_than_0600(
     assert ".env" in message
 
 
+@pytest.mark.parametrize("mode", [0o640, 0o604])
+def test_check_env_permissions_warns_on_group_or_other_bits(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    mode: int,
+) -> None:
+    """CORE-05: group-only (0o640) or other-only (0o604) bits each trigger a warning."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("GATEWAY_PROVIDER=deepseek\n", encoding="utf-8")
+    env_file.chmod(mode)
+    caplog.set_level(logging.WARNING, logger="src.core.config")
+
+    config.check_env_permissions(env_file)
+
+    warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "permissões mais abertas que 0600" in warnings[0].getMessage()
+
+
 def test_check_env_permissions_silent_when_0600(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
