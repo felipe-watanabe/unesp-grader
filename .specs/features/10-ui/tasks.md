@@ -404,13 +404,13 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] The test discovers every `.py` under `src/ui/` via `pathlib` and parses each with `ast`
-- [ ] The test asserts `__init__.py`, `app.py`, `api_client.py`, and `models.py` are present
-- [ ] The test collects every `ast.Import`/`ast.ImportFrom` and asserts none name a module under `src.core`, `src.gateway`, `src.vision`, `src.pipeline`, `src.db`, `src.export`, `src.api`, or `src.cli`
-- [ ] The test never imports `src/ui/app.py` (static analysis only — avoids executing Streamlit); intra-package (`src.ui.*`), stdlib, and third-party (`httpx`, `streamlit`) imports are allowed
-- [ ] Unit tests written: 3 test cases — expected modules present; no import of the six `AGENTS.md` backend packages (`core`/`gateway`/`vision`/`pipeline`/`db`/`export`); no import of `src.api`/`src.cli` — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 3 test cases declared (no silent deletions)
+- [x] The test discovers every `.py` under `src/ui/` via `pathlib` and parses each with `ast`
+- [x] The test asserts `__init__.py`, `app.py`, `api_client.py`, and `models.py` are present
+- [x] The test collects every `ast.Import`/`ast.ImportFrom` and asserts none name a module under `src.core`, `src.gateway`, `src.vision`, `src.pipeline`, `src.db`, `src.export`, `src.api`, or `src.cli`
+- [x] The test never imports `src/ui/app.py` (static analysis only — avoids executing Streamlit); intra-package (`src.ui.*`), stdlib, and third-party (`httpx`, `streamlit`) imports are allowed
+- [x] Unit tests written: 3 test cases — expected modules present; no import of the six `AGENTS.md` backend packages (`core`/`gateway`/`vision`/`pipeline`/`db`/`export`); no import of `src.api`/`src.cli` — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 3 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build
