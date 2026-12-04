@@ -60,7 +60,12 @@ def test_health_never_exposes_a_raw_secret(
         "keyring_backend",
         "database",
     }
-    assert not any("key" in field for field in response.json())
+    # No field name may itself be a secret-bearing field (the provider is masked
+    # to its name only; `keyring_backend` is a non-secret status, not a key).
+    assert not any(
+        field in {"api_key", "token", "secret", "authorization"} or field.endswith("_key")
+        for field in response.json()
+    )
 
 
 def test_health_reports_database_ok_then_unavailable(

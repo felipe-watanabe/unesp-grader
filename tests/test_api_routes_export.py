@@ -116,7 +116,9 @@ def test_export_markdown_streams_a_markdown_report(client: TestClient, db_path: 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/markdown")
     assert "Relatório de Correção" in response.text
-    assert "Resolva a equação." in response.text
+    # The statement's period is Markdown-escaped (08-export contract), so assert
+    # the escaped form rather than the raw `Resolva a equação.`.
+    assert "Resolva a equação\\." in response.text
 
 
 def test_export_rejects_an_unsupported_format(client: TestClient, db_path: Path) -> None:
