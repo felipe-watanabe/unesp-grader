@@ -6,6 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from src.pipeline.questions import Question
+from src.pipeline.transcriber import Transcription
+
 
 class HealthResponse(BaseModel):
     """Service health, masked gateway provider, keyring backend, and DB status."""
@@ -20,3 +23,12 @@ class ErrorResponse(BaseModel):
     """A user-facing error payload with a pt-BR ``detail`` message."""
 
     detail: str
+
+
+class TranscriptionResponse(BaseModel):
+    """A transcribed document, plus its detected questions when it is a statement."""
+
+    document_id: int
+    document_type: Literal["response", "statement", "answer_key"]
+    transcription: Transcription
+    questions: list[Question] | None = None

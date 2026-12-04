@@ -144,12 +144,12 @@ T13 -> T14 -> T15
 
 **Done when**:
 
-- [ ] `TranscriptionResponse(BaseModel)` defined with `document_id: int`, `document_type: Literal["response", "statement", "answer_key"]`, `transcription: Transcription`, `questions: list[Question] | None = None`
-- [ ] `questions` defaults to `None`; an unknown `document_type` value raises a Pydantic `ValidationError`
-- [ ] The nested `transcription` round-trips a full `Transcription` (`linhas` + `total_linhas_validas` + `observacoes_visuais`); a non-empty `questions` list of `Question(label, texto)` round-trips
-- [ ] Unit tests written (in `tests/test_api_schemas.py`, `Transcription`/`Question` fixtures built in-test): 4 test cases — `TranscriptionResponse` round-trips a nested `Transcription`; an unknown `document_type` → `ValidationError`; `questions` defaults to `None`; `questions` populated with `Question` objects round-trips — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `TranscriptionResponse(BaseModel)` defined with `document_id: int`, `document_type: Literal["response", "statement", "answer_key"]`, `transcription: Transcription`, `questions: list[Question] | None = None`
+- [x] `questions` defaults to `None`; an unknown `document_type` value raises a Pydantic `ValidationError`
+- [x] The nested `transcription` round-trips a full `Transcription` (`linhas` + `total_linhas_validas` + `observacoes_visuais`); a non-empty `questions` list of `Question(label, texto)` round-trips
+- [x] Unit tests written (in `tests/test_api_schemas.py`, `Transcription`/`Question` fixtures built in-test): 4 test cases — `TranscriptionResponse` round-trips a nested `Transcription`; an unknown `document_type` → `ValidationError`; `questions` defaults to `None`; `questions` populated with `Question` objects round-trips — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
