@@ -157,6 +157,7 @@ def test_launch_app_configures_logging_once(monkeypatch: pytest.MonkeyPatch) -> 
     """LOG-05: the full app configures logging before launching."""
     configure_logging = Mock()
     monkeypatch.setattr(cli, "_configure_logging", configure_logging)
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(subprocess, "Popen", make_popen([]))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
@@ -184,6 +185,7 @@ def test_timeout_message_includes_log_path(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LOG-05: the backend-timeout message names the log file."""
+    monkeypatch.setattr(cli, "_configure_logging", Mock())
     monkeypatch.setattr(cli, "_log_path", Path("/tmp/app.log"))
     monkeypatch.setattr(subprocess, "Popen", Mock(return_value=make_process_mock()))
     monkeypatch.setattr(cli, "_wait_healthy", Mock(side_effect=TimeoutError))
@@ -202,6 +204,7 @@ def test_port_message_includes_log_path(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LOG-05: the port-in-use message names the log file."""
+    monkeypatch.setattr(cli, "_configure_logging", Mock())
     monkeypatch.setattr(cli, "_log_path", Path("/tmp/app.log"))
     monkeypatch.setattr(subprocess, "Popen", Mock(return_value=make_process_mock()))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
@@ -241,6 +244,7 @@ def test_timeout_message_omits_path_when_unconfigured(
 def test_main_starts_api_server_on_loopback_8000(monkeypatch: pytest.MonkeyPatch) -> None:
     popen = make_popen([])
     monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
     monkeypatch.setattr(cli, "_open_browser", Mock())
@@ -274,6 +278,7 @@ def test_main_polls_health_until_200_before_starting_ui(
 
     monkeypatch.setattr(subprocess, "Popen", Mock(side_effect=spawn))
     monkeypatch.setattr(cli.httpx, "get", Mock(side_effect=fake_get))
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli.time, "sleep", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
     monkeypatch.setattr(cli, "_open_browser", Mock())
@@ -296,6 +301,7 @@ def test_main_starts_streamlit_and_opens_browser(
     popen = make_popen([])
     browser = Mock(return_value=True)
     monkeypatch.setattr(subprocess, "Popen", popen)
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
     monkeypatch.setattr(cli.webbrowser, "open", browser)
@@ -373,6 +379,7 @@ def test_main_logs_warning_and_continues_when_browser_fails(
     events: list[str] = []
     browser = Mock(side_effect=RuntimeError("no browser available"))
     monkeypatch.setattr(subprocess, "Popen", make_popen(events))
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
     monkeypatch.setattr(cli.webbrowser, "open", browser)
@@ -401,6 +408,7 @@ def test_main_terminates_both_children_on_sigint_and_sigterm(
     monkeypatch.setattr(
         subprocess, "Popen", Mock(side_effect=lambda *args, **kwargs: next(processes))
     )
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_open_browser", Mock())
 
@@ -533,6 +541,7 @@ def test_atexit_backstop_terminates_running_children(
     registered: list[Callable[[], None]] = []
     monkeypatch.setattr(cli.atexit, "register", registered.append)
     monkeypatch.setattr(cli.signal, "signal", Mock())
+    monkeypatch.setattr(cli, "_port_in_use", Mock(return_value=False))
     monkeypatch.setattr(cli, "_wait_healthy", Mock())
     monkeypatch.setattr(cli, "_wait_for_shutdown", Mock())
     monkeypatch.setattr(cli, "_open_browser", Mock())
