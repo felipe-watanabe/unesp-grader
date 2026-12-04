@@ -17,6 +17,7 @@ from src.pipeline.evaluator import (
     QuestionInput,
     QuestionResult,
     StepFeedback,
+    build_messages,
     resolve_grader_model,
 )
 
@@ -345,3 +346,180 @@ def test_evaluation_config_error_names_stem_grader_model() -> None:
 
     with pytest.raises(EvaluationConfigError, match="STEM_GRADER_MODEL"):
         resolve_grader_model(settings)
+
+
+STUDENT_URL = "data:image/png;base64,student"
+KEY_URL = "data:image/png;base64,key"
+ENUNCIADO_URL = "data:image/png;base64,enunciado"
+
+
+def _text_parts(content: list[dict]) -> list[str]:
+    return [part["text"] for part in content if part["type"] == "text"]
+
+
+def _image_urls(content: list[dict]) -> list[str]:
+    return [part["image_url"]["url"] for part in content if part["type"] == "image_url"]
+
+
+def _question(**overrides: object) -> QuestionInput:
+    values: dict[str, object] = {
+        "label": "1",
+        "statement": "Calcule a área do círculo de raio 2 cm.",
+        "response_section": "A = πr² = 12,56 cm²",
+        "answer_key_section": "A = πr², com π ≈ 3,14.",
+        "max_score": 2.0,
+    }
+    values.update(overrides)
+    return QuestionInput.model_validate(values)
+
+
+def test_build_messages_starts_with_the_system_prompt() -> None:
+    """EVAL-02: the first message is the grading system prompt."""
+    messages = build_messages(
+        question=_question(),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )
+
+    assert messages[0] == {"role": "system", "content": SYSTEM_PROMPT}
+
+
+def test_build_messages_adds_a_user_message_with_a_list_content() -> None:
+    """EVAL-04: the second message is the user turn with multimodal parts."""
+    messages = build_messages(
+        question=_question(),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )
+
+    assert len(messages) == 2
+    assert messages[1]["role"] == "user"
+    assert isinstance(messages[1]["content"], list)
+
+
+def test_build_messages_text_enunciado_carries_the_statement() -> None:
+    """EVAL-08: a text enunciado is passed as text."""
+    content = build_messages(
+        question=_question(statement="Determine a velocidade média."),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Determine a velocidade média."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert any("Determine a velocidade média." in text for text in _text_parts(content))
+
+
+def test_build_messages_file_enunciado_carries_its_images() -> None:
+    """EVAL-09: a file enunciado is passed as rasterized page images."""
+    content = build_messages(
+        question=_question(),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(
+            source=EnunciadoSource.FILE, image_data_urls=[ENUNCIADO_URL]
+        ),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert ENUNCIADO_URL in _image_urls(content)
+
+
+def test_build_messages_includes_the_response_section_text() -> None:
+    """EVAL-04: the matched response section is passed as text."""
+    content = build_messages(
+        question=_question(response_section="Minha resposta."),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert any("Minha resposta." in text for text in _text_parts(content))
+
+
+def test_build_messages_always_includes_the_student_originals() -> None:
+    """EVAL-04: the student answer colour originals are always in the payload."""
+    content = build_messages(
+        question=_question(),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[STUDENT_URL],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert STUDENT_URL in _image_urls(content)
+
+
+def test_build_messages_uploaded_key_includes_the_key_section_text() -> None:
+    """EVAL-04: the user-edited answer-key section is passed as text."""
+    content = build_messages(
+        question=_question(answer_key_section="Gabarito revisado."),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert any("Gabarito revisado." in text for text in _text_parts(content))
+
+
+def test_build_messages_uploaded_key_includes_the_key_images() -> None:
+    """EVAL-05: the original answer-key page images are passed to the grader."""
+    content = build_messages(
+        question=_question(),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=[KEY_URL],
+    )[1]["content"]
+
+    assert KEY_URL in _image_urls(content)
+
+
+def test_build_messages_ai_derived_asks_for_a_derived_answer() -> None:
+    """EVAL-06: without a key, the model is told to derive then grade."""
+    content = build_messages(
+        question=_question(answer_key_section=None),
+        key_source=KeySource.AI_DERIVED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert any("derive a resposta correta" in text.lower() for text in _text_parts(content))
+    assert any("derived_answer" in text for text in _text_parts(content))
+
+
+def test_build_messages_instruction_carries_label_and_max_score() -> None:
+    """EVAL-03: the instruction part names the question and its point value."""
+    content = build_messages(
+        question=_question(label="2a", max_score=3.5),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    instruction = _text_parts(content)[0]
+    assert "2a" in instruction
+    assert "3.5" in instruction
+
+
+def test_build_messages_wraps_response_and_key_as_untrusted_data() -> None:
+    """EVAL-18: response and key text are delimited as untrusted data."""
+    content = build_messages(
+        question=_question(response_section="Resposta.", answer_key_section="Espelho."),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    texts = _text_parts(content)
+    assert any("<resposta>" in text and "</resposta>" in text for text in texts)
+    assert any("<espelho>" in text and "</espelho>" in text for text in texts)

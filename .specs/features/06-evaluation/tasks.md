@@ -247,16 +247,16 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `build_messages(*, question: QuestionInput, key_source: KeySource, enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None) -> list[dict]` is defined
-- [ ] Returns a system message `{"role": "system", "content": SYSTEM_PROMPT}` followed by a user message whose `content` is a list of text/image parts
-- [ ] Emits a pt-BR instruction text part carrying the question `label` and `max_score`
-- [ ] Enunciado `TEXT` → a text part with `question.statement`; `FILE` → a text part with `question.statement` plus `image_url` parts for each `enunciado.image_data_urls`
-- [ ] Emits a text part with the `response_section` plus `image_url` parts for each `student_image_data_urls` (always, for P1)
-- [ ] `key_source == UPLOADED` → a pt-BR label text part with `question.answer_key_section` plus `image_url` parts for each `answer_key_image_data_urls` (when non-empty); `key_source == AI_DERIVED` → a pt-BR text part instructing derivation (fill `derived_answer`)
-- [ ] The `response_section` is wrapped in a `<resposta>…</resposta>` delimiter and the `answer_key_section` (when uploaded) in a `<espelho>…</espelho>` delimiter, marking both as untrusted data
-- [ ] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 11 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part; the `response_section` and `answer_key_section` are wrapped in `<resposta>`/`<espelho>` delimiters — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 11 test cases declared (no silent deletions)
+- [x] `build_messages(*, question: QuestionInput, key_source: KeySource, enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None) -> list[dict]` is defined
+- [x] Returns a system message `{"role": "system", "content": SYSTEM_PROMPT}` followed by a user message whose `content` is a list of text/image parts
+- [x] Emits a pt-BR instruction text part carrying the question `label` and `max_score`
+- [x] Enunciado `TEXT` → a text part with `question.statement`; `FILE` → a text part with `question.statement` plus `image_url` parts for each `enunciado.image_data_urls`
+- [x] Emits a text part with the `response_section` plus `image_url` parts for each `student_image_data_urls` (always, for P1)
+- [x] `key_source == UPLOADED` → a pt-BR label text part with `question.answer_key_section` plus `image_url` parts for each `answer_key_image_data_urls` (when non-empty); `key_source == AI_DERIVED` → a pt-BR text part instructing derivation (fill `derived_answer`)
+- [x] The `response_section` is wrapped in a `<resposta>…</resposta>` delimiter and the `answer_key_section` (when uploaded) in a `<espelho>…</espelho>` delimiter, marking both as untrusted data
+- [x] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 11 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part; the `response_section` and `answer_key_section` are wrapped in `<resposta>`/`<espelho>` delimiters — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 11 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
