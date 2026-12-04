@@ -139,13 +139,13 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `src/pipeline/__init__.py` empty package marker exists
-- [ ] `TranscriptionLine(BaseModel)` defined with `numero: int` and `texto: str`
-- [ ] `Transcription(BaseModel)` defined with `linhas: list[TranscriptionLine]`, `total_linhas_validas: int`, and `observacoes_visuais: list[str]` (default empty list)
-- [ ] `Transcription.model_validate_json(...)` parses the exact spec shape `{"linhas": [{"numero": 1, "texto": "..."}], "total_linhas_validas": N, "observacoes_visuais": [...]}`
-- [ ] Unit tests written (in `tests/test_transcriber.py`): 4 test cases — `TranscriptionLine` exposes `numero:int`/`texto:str` and validates a valid instance; `Transcription` exposes the three fields with `observacoes_visuais` defaulting to `[]`; `model_validate_json` round-trips the spec JSON shape; an item with a missing/ill-typed `numero` raises a Pydantic `ValidationError` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 4 test cases declared (no silent deletions)
+- [x] `src/pipeline/__init__.py` empty package marker exists
+- [x] `TranscriptionLine(BaseModel)` defined with `numero: int` and `texto: str`
+- [x] `Transcription(BaseModel)` defined with `linhas: list[TranscriptionLine]`, `total_linhas_validas: int`, and `observacoes_visuais: list[str]` (default empty list)
+- [x] `Transcription.model_validate_json(...)` parses the exact spec shape `{"linhas": [{"numero": 1, "texto": "..."}], "total_linhas_validas": N, "observacoes_visuais": [...]}`
+- [x] Unit tests written (in `tests/test_transcriber.py`): 4 test cases — `TranscriptionLine` exposes `numero:int`/`texto:str` and validates a valid instance; `Transcription` exposes the three fields with `observacoes_visuais` defaulting to `[]`; `model_validate_json` round-trips the spec JSON shape; an item with a missing/ill-typed `numero` raises a Pydantic `ValidationError` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
