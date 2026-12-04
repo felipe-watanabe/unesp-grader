@@ -150,16 +150,16 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `DEFAULT_API_BASE_URL = "http://127.0.0.1:8000/api/v1"` module constant defined
-- [ ] `UNREACHABLE_MESSAGE` and `GENERIC_ERROR_MESSAGE` pt-BR constants defined
-- [ ] `ApiError(Exception)` defined with a `message: str` (pt-BR) attribute
-- [ ] `FilePayload = tuple[str, bytes, str]` type alias defined (`(filename, content, mime_type)`)
-- [ ] `ApiClient(base_url: str | None = None, *, transport: httpx.BaseTransport | None = None, timeout: float = 320.0)` resolves `base_url` from the argument, else `os.environ["API_BASE_URL"]`, else `DEFAULT_API_BASE_URL`; builds an `httpx.Client(base_url=..., transport=..., timeout=...)`
-- [ ] `health() -> HealthInfo` issues `GET /health`, parses the response, and raises `ApiError` (pt-BR) on non-2xx; a connection error raises `ApiError(UNREACHABLE_MESSAGE)`
-- [ ] `close()` closes the underlying `httpx.Client`
-- [ ] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport` + `monkeypatch` for env): 7 test cases — default base URL is the loopback `/api/v1`; env `API_BASE_URL` overrides; an explicit `base_url` arg overrides both; `health()` builds `GET /health` and parses a `HealthInfo`; non-2xx with a pt-BR `detail` raises `ApiError` carrying that `detail`; non-2xx without `detail` raises `ApiError(GENERIC_ERROR_MESSAGE)`; `httpx.ConnectError` raises `ApiError(UNREACHABLE_MESSAGE)` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 7 test cases declared (no silent deletions)
+- [x] `DEFAULT_API_BASE_URL = "http://127.0.0.1:8000/api/v1"` module constant defined
+- [x] `UNREACHABLE_MESSAGE` and `GENERIC_ERROR_MESSAGE` pt-BR constants defined
+- [x] `ApiError(Exception)` defined with a `message: str` (pt-BR) attribute
+- [x] `FilePayload = tuple[str, bytes, str]` type alias defined (`(filename, content, mime_type)`)
+- [x] `ApiClient(base_url: str | None = None, *, transport: httpx.BaseTransport | None = None, timeout: float = 320.0)` resolves `base_url` from the argument, else `os.environ["API_BASE_URL"]`, else `DEFAULT_API_BASE_URL`; builds an `httpx.Client(base_url=..., transport=..., timeout=...)`
+- [x] `health() -> HealthInfo` issues `GET /health`, parses the response, and raises `ApiError` (pt-BR) on non-2xx; a connection error raises `ApiError(UNREACHABLE_MESSAGE)`
+- [x] `close()` closes the underlying `httpx.Client`
+- [x] Unit tests written (in `tests/test_ui_api_client.py`, using `httpx.MockTransport` + `monkeypatch` for env): 7 test cases — default base URL is the loopback `/api/v1`; env `API_BASE_URL` overrides; an explicit `base_url` arg overrides both; `health()` builds `GET /health` and parses a `HealthInfo`; non-2xx with a pt-BR `detail` raises `ApiError` carrying that `detail`; non-2xx without `detail` raises `ApiError(GENERIC_ERROR_MESSAGE)`; `httpx.ConnectError` raises `ApiError(UNREACHABLE_MESSAGE)` — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
