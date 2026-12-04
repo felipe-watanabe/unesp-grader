@@ -17,9 +17,7 @@ MAX_RASTERIZE_DIMENSION = 8000
 MAX_RASTERIZE_PIXELS = 40_000_000
 
 
-def resize_longest_edge(
-    image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT
-) -> Image.Image:
+def resize_longest_edge(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> Image.Image:
     """Resize proportionally so the longest edge is at most ``max_edge``.
 
     The image is never upscaled: when its longest edge is already within the
@@ -65,9 +63,7 @@ class ProcessedImageDataUrls:
     enhanced: str
 
 
-def normalize_image(
-    image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT
-) -> ProcessedImage:
+def normalize_image(image: Image.Image, *, max_edge: int = MAX_EDGE_DEFAULT) -> ProcessedImage:
     """Normalize orientation and size, and derive a CLAHE-enhanced grayscale copy."""
     original = resize_longest_edge(ImageOps.exif_transpose(image), max_edge=max_edge)
     return ProcessedImage(original=original, enhanced=apply_clahe(original))
@@ -94,9 +90,7 @@ def _reject_oversized_page(number: int, width: int, height: int, source: str) ->
         )
 
 
-def rasterize_pdf(
-    data: bytes, *, dpi: int = 200, source: str = "PDF"
-) -> list[Image.Image]:
+def rasterize_pdf(data: bytes, *, dpi: int = 200, source: str = "PDF") -> list[Image.Image]:
     """Rasterize every PDF page into a separate image, in page order.
 
     Oversized pages are rejected from their geometry before any rasterization.
@@ -105,14 +99,12 @@ def rasterize_pdf(
         document = fitz.open(stream=data, filetype="pdf")
     except Exception as exc:
         raise PdfRasterizationError(
-            f"Não foi possível abrir o documento «{source}»: "
-            "arquivo inválido ou corrompido."
+            f"Não foi possível abrir o documento «{source}»: arquivo inválido ou corrompido."
         ) from exc
     try:
         if document.needs_pass:
             raise PdfRasterizationError(
-                f"O documento «{source}» está protegido por senha e não pode ser "
-                "processado."
+                f"O documento «{source}» está protegido por senha e não pode ser processado."
             )
         pages: list[Image.Image] = []
         for index in range(document.page_count):
@@ -121,23 +113,17 @@ def rasterize_pdf(
             height = round(page.rect.height * dpi / 72)
             _reject_oversized_page(index + 1, width, height, source)
             pixmap = page.get_pixmap(dpi=dpi)
-            pages.append(
-                Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
-            )
+            pages.append(Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples))
         return pages
     except PdfRasterizationError:
         raise
     except Exception as exc:
-        raise PdfRasterizationError(
-            f"Não foi possível renderizar o documento «{source}»."
-        ) from exc
+        raise PdfRasterizationError(f"Não foi possível renderizar o documento «{source}».") from exc
     finally:
         document.close()
 
 
-def pdf_to_data_urls(
-    data: bytes, *, dpi: int = 200
-) -> list[ProcessedImageDataUrls]:
+def pdf_to_data_urls(data: bytes, *, dpi: int = 200) -> list[ProcessedImageDataUrls]:
     """Normalize every PDF page and encode its original and enhanced data URLs."""
     pages = rasterize_pdf(data, dpi=dpi)
     return [

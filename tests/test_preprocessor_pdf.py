@@ -5,8 +5,8 @@ from __future__ import annotations
 import base64
 import io
 
-import pytest
 import pymupdf as fitz
+import pytest
 from PIL import Image
 
 from src.vision.preprocessor import (
@@ -103,9 +103,7 @@ def test_page_exceeding_rasterization_cap_is_rejected_before_rasterizing(
 
 def test_two_page_pdf_preserves_page_order() -> None:
     """VIS-07: page 1's red marker lands in the first result; page 2 is blue."""
-    results = pdf_to_data_urls(
-        _filled_pdf_bytes([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]), dpi=100
-    )
+    results = pdf_to_data_urls(_filled_pdf_bytes([(1.0, 0.0, 0.0), (0.0, 0.0, 1.0)]), dpi=100)
 
     assert len(results) == 2
     first = _reopen_data_url(results[0].original).convert("RGB")

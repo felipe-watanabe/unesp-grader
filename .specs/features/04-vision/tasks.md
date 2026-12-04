@@ -289,8 +289,8 @@ T7 -> T8
 
 **Done when**:
 
-- [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 32 (total authored across dev tasks); every skip justified
+- [x] `pytest -q && ruff check . && ruff format --check .` exits 0
+- [x] Executed count = 32 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
