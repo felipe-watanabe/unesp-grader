@@ -154,12 +154,12 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `resolve_default_headers(provider, *, cf_aig_token="")` returns `{"HTTP-Referer": ..., "X-Title": ...}` for OpenRouter (attribution constants)
-- [ ] Returns `{"cf-aig-authorization": "Bearer <token>"}` for Cloudflare when the token is non-empty, else `{}`
-- [ ] Returns `{}` for DeepSeek (no provider-specific headers) and for generic
-- [ ] Unit tests written (in `tests/test_gateway_providers.py`): 5 test cases — OpenRouter headers present with expected values; Cloudflare with token → header present; Cloudflare empty token → no header; DeepSeek → empty dict (no special headers); generic → empty dict — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `resolve_default_headers(provider, *, cf_aig_token="")` returns `{"HTTP-Referer": ..., "X-Title": ...}` for OpenRouter (attribution constants)
+- [x] Returns `{"cf-aig-authorization": "Bearer <token>"}` for Cloudflare when the token is non-empty, else `{}`
+- [x] Returns `{}` for DeepSeek (no provider-specific headers) and for generic
+- [x] Unit tests written (in `tests/test_gateway_providers.py`): 5 test cases — OpenRouter headers present with expected values; Cloudflare with token → header present; Cloudflare empty token → no header; DeepSeek → empty dict (no special headers); generic → empty dict — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

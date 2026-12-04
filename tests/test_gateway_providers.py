@@ -9,8 +9,11 @@ from src.gateway.errors import GatewayConfigError
 from src.gateway.providers import (
     DEEPSEEK_BASE_URL,
     OPENROUTER_DEFAULT_BASE_URL,
+    OPENROUTER_REFERER,
+    OPENROUTER_TITLE,
     GatewayProvider,
     resolve_base_url,
+    resolve_default_headers,
 )
 
 
@@ -139,3 +142,37 @@ def test_deepseek_uses_official_base_url() -> None:
 
     assert provider is GatewayProvider.DEEPSEEK
     assert resolve_base_url(provider, settings) == DEEPSEEK_BASE_URL
+
+
+def test_openrouter_default_headers_carry_attribution() -> None:
+    """GWAY-02: OpenRouter requests include the attribution headers."""
+    headers = resolve_default_headers(GatewayProvider.OPENROUTER)
+
+    assert headers == {
+        "HTTP-Referer": OPENROUTER_REFERER,
+        "X-Title": OPENROUTER_TITLE,
+    }
+    assert headers["HTTP-Referer"] == "http://localhost:8501"
+    assert headers["X-Title"] == "unesp-grader"
+
+
+def test_cloudflare_header_includes_bearer_token() -> None:
+    """GWAY-03: a configured Cloudflare token becomes a Bearer authorization header."""
+    headers = resolve_default_headers(GatewayProvider.CLOUDFLARE, cf_aig_token="cf-token")
+
+    assert headers == {"cf-aig-authorization": "Bearer cf-token"}
+
+
+def test_cloudflare_header_omitted_without_token() -> None:
+    """GWAY-03: Cloudflare adds no authorization header when no token is configured."""
+    assert resolve_default_headers(GatewayProvider.CLOUDFLARE) == {}
+
+
+def test_deepseek_adds_no_default_headers() -> None:
+    """GWAY-04: DeepSeek requests carry no provider-specific headers."""
+    assert resolve_default_headers(GatewayProvider.DEEPSEEK) == {}
+
+
+def test_generic_adds_no_default_headers() -> None:
+    """GWAY-01: the generic provider adds no provider-specific headers."""
+    assert resolve_default_headers(GatewayProvider.GENERIC) == {}

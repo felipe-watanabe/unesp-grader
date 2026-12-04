@@ -14,6 +14,8 @@ CLOUDFLARE_COMPAT_URL_TEMPLATE = (
     "https://gateway.ai.cloudflare.com/v1/{account_id}/{gateway_id}/compat"
 )
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost"})
+OPENROUTER_REFERER = "http://localhost:8501"
+OPENROUTER_TITLE = "unesp-grader"
 
 
 class GatewayProvider(str, Enum):
@@ -64,6 +66,19 @@ def resolve_base_url(provider: GatewayProvider, settings: Settings) -> str:
     if provider is GatewayProvider.DEEPSEEK:
         return DEEPSEEK_BASE_URL
     return _validated_generic_base_url(settings.gateway_base_url)
+
+
+def resolve_default_headers(
+    provider: GatewayProvider,
+    *,
+    cf_aig_token: str = "",
+) -> dict[str, str]:
+    """Return the provider-specific default headers for the SDK client."""
+    if provider is GatewayProvider.OPENROUTER:
+        return {"HTTP-Referer": OPENROUTER_REFERER, "X-Title": OPENROUTER_TITLE}
+    if provider is GatewayProvider.CLOUDFLARE and cf_aig_token:
+        return {"cf-aig-authorization": f"Bearer {cf_aig_token}"}
+    return {}
 
 
 def _validated_generic_base_url(base_url: str) -> str:
