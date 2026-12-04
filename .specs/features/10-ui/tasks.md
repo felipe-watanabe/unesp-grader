@@ -291,14 +291,14 @@ T12 -> T13
 
 **Done when**:
 
-- [ ] `st.set_page_config` sets a pt-BR page title
-- [ ] Sidebar renders a pt-BR health badge from `client.health()` (status/gateway/keyring/database), showing a pt-BR connection error when unreachable (no traceback)
-- [ ] Sidebar renders a mode selector with **Questão Dissertativa** selected and **Redação UNESP** disabled (UI-10 deferred)
-- [ ] Response uploader accepts multiple PDF/image files (`st.file_uploader(accept_multiple_files=True)`)
-- [ ] **Transcrever** button calls `client.transcribe(document_type="response", files=...)` and stores the `TranscriptionResponse` in `st.session_state`
-- [ ] The transcription renders as an editable line-by-line table (`st.data_editor` over `{numero, texto}`), and a checkbox marks "enunciado já está na resposta" (embedded)
-- [ ] Every label, heading, and message is pt-BR
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] `st.set_page_config` sets a pt-BR page title
+- [x] Sidebar renders a pt-BR health badge from `client.health()` (status/gateway/keyring/database), showing a pt-BR connection error when unreachable (no traceback)
+- [x] Sidebar renders a mode selector with **Questão Dissertativa** selected and **Redação UNESP** disabled (UI-10 deferred)
+- [x] Response uploader accepts multiple PDF/image files (`st.file_uploader(accept_multiple_files=True)`)
+- [x] **Transcrever** button calls `client.transcribe(document_type="response", files=...)` and stores the `TranscriptionResponse` in `st.session_state`
+- [x] The transcription renders as an editable line-by-line table (`st.data_editor` over `{numero, texto}`), and a checkbox marks "enunciado já está na resposta" (embedded)
+- [x] Every label, heading, and message is pt-BR
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none
 **Gate**: compile
