@@ -221,13 +221,13 @@ T10 -> T11
 
 **Done when**:
 
-- [ ] `Question(BaseModel)` defined with `label: str` and `texto: str`
-- [ ] `parse_enumeration(texto: str) -> str | None` returns the normalized label (trailing `.`/`)` stripped) when the line begins with a recognized enumeration, else `None`
-- [ ] Recognizes the four styles per spec: numeric (`1.`, `2.`), alphanumeric (`1a`, `1b`), alphabetic (`a)`, `b)`), and roman (`I.`, `II.`)
-- [ ] A line with no leading enumeration (e.g. `"resposta qualquer"`) returns `None`
-- [ ] Unit tests written (in `tests/test_questions.py`): 8 test cases — `Question` validates a valid `label`/`texto` instance; `"1. Resolva..."` → `"1"`; `"1a Faça..."` → `"1a"`; `"1b ..."` → `"1b"`; `"a) ..."` → `"a"`; `"b) ..."` → `"b"`; `"I. ..."` → `"I"` and `"II. ..."` → `"II"`; a non-enumeration line → `None` — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [x] `Question(BaseModel)` defined with `label: str` and `texto: str`
+- [x] `parse_enumeration(texto: str) -> str | None` returns the normalized label (trailing `.`/`)` stripped) when the line begins with a recognized enumeration, else `None`
+- [x] Recognizes the four styles per spec: numeric (`1.`, `1)`, `2.`, `2)`), alphanumeric (`1a`, `1b`), alphabetic (`a)`, `a.`, `b)`, `b.`), and roman (`I.`, `II.`)
+- [x] A line with no leading enumeration (e.g. `"resposta qualquer"`) returns `None`
+- [x] Unit tests written (in `tests/test_questions.py`): 10 test cases — `Question` validates a valid `label`/`texto` instance; `"1. Resolva..."` → `"1"`; `"1a Faça..."` → `"1a"`; `"1b ..."` → `"1b"`; `"a) ..."` → `"a"`; `"b) ..."` → `"b"`; `"I. ..."` → `"I"` and `"II. ..."` → `"II"`; a non-enumeration line → `None`; `"1) ..."` → `"1"` (numeric paren); `"a. ..."` → `"a"` (alphabetic dot) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -388,7 +388,7 @@ T10 -> T11
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 50 unit tests authored (4 + 6 + 4 + 8 + 6 + 5 + 4 + 8 + 5), no deletions or skips
+- [ ] Executed count matches the 52 unit tests authored (4 + 6 + 4 + 10 + 6 + 5 + 4 + 8 + 5), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -410,7 +410,7 @@ T10 -> T11
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 50 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 52 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all
