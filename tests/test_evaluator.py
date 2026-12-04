@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from typing import cast
+from unittest.mock import AsyncMock
+
 import pytest
 from pydantic import ValidationError
 
 from src.core.config import Settings
+from src.gateway.client import GatewayClient
 from src.pipeline.evaluator import (
     EMPTY_RESPONSE_FEEDBACK,
     SYSTEM_PROMPT,
@@ -21,6 +26,7 @@ from src.pipeline.evaluator import (
     build_empty_question_result,
     build_messages,
     compute_score,
+    grade_questions,
     resolve_grader_model,
     resolve_key_source,
 )
@@ -423,9 +429,7 @@ def test_build_messages_file_enunciado_carries_its_images() -> None:
     content = build_messages(
         question=_question(),
         key_source=KeySource.UPLOADED,
-        enunciado=EnunciadoInput(
-            source=EnunciadoSource.FILE, image_data_urls=[ENUNCIADO_URL]
-        ),
+        enunciado=EnunciadoInput(source=EnunciadoSource.FILE, image_data_urls=[ENUNCIADO_URL]),
         student_image_data_urls=[],
         answer_key_image_data_urls=None,
     )[1]["content"]
@@ -583,3 +587,195 @@ def test_build_empty_question_result_yields_zero_score_and_pt_br_feedback() -> N
     assert result.feedback == EMPTY_RESPONSE_FEEDBACK
     assert result.feedback.strip()
     assert result.derived_answer is None
+
+
+def _step(number: int, awarded: float) -> StepFeedback:
+    return StepFeedback(
+        step=number,
+        title=f"Etapa {number}",
+        maximum_points=2.0,
+        awarded_points=awarded,
+        rationale="Avaliação da etapa.",
+    )
+
+
+def _gateway(*responses: QuestionGradingResponse) -> tuple[GatewayClient, AsyncMock]:
+    complete = AsyncMock(side_effect=list(responses))
+    client = cast(GatewayClient, SimpleNamespace(complete=complete))
+    return client, complete
+
+
+def _grading(
+    *awarded: float,
+    feedback: str = "Feedback geral.",
+    derived_answer: str | None = None,
+) -> QuestionGradingResponse:
+    steps = [_step(index, points) for index, points in enumerate(awarded, start=1)]
+    return QuestionGradingResponse(
+        steps=steps,
+        feedback=feedback,
+        derived_answer=derived_answer,
+    )
+
+
+def _enunciado() -> EnunciadoInput:
+    return EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado da questão.")
+
+
+async def test_grade_questions_returns_one_result_per_question() -> None:
+    """EVAL-01: two confirmed questions produce two separate results."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, _ = _gateway(_grading(1.0), _grading(2.0))
+
+    evaluation = await grade_questions(
+        questions=[_question(label="1"), _question(label="2")],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert [result.label for result in evaluation.questions] == ["1", "2"]
+
+
+async def test_grade_questions_short_circuits_an_empty_response() -> None:
+    """Edge: an empty response scores zero and triggers no model call."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, complete = _gateway(_grading(1.0))
+
+    evaluation = await grade_questions(
+        questions=[
+            _question(label="1", response_section="   \n\t "),
+            _question(label="2", response_section="Resposta válida."),
+        ],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert evaluation.questions[0].score == 0.0
+    assert evaluation.questions[0].feedback == EMPTY_RESPONSE_FEEDBACK
+    assert complete.await_count == 1
+
+
+async def test_grade_questions_uploaded_key_uses_resolved_model_and_response_model() -> None:
+    """EVAL-04: the uploaded-key path calls the gateway with the resolved grader model."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, complete = _gateway(_grading(1.0))
+
+    evaluation = await grade_questions(
+        questions=[_question(answer_key_section="Gabarito.")],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    call = complete.await_args
+    assert call is not None
+    assert call.kwargs["model"] == "grader-model"
+    assert call.kwargs["response_model"] is QuestionGradingResponse
+    assert evaluation.questions[0].key_source is KeySource.UPLOADED
+    assert evaluation.questions[0].derived_answer is None
+
+
+async def test_grade_questions_without_key_passes_the_derived_answer_through() -> None:
+    """EVAL-06/07: a missing key flags the AI-derived path and keeps the derived answer."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, _ = _gateway(_grading(1.0, derived_answer="A = 4 cm²"))
+
+    evaluation = await grade_questions(
+        questions=[_question(answer_key_section=None)],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert evaluation.questions[0].key_source is KeySource.AI_DERIVED
+    assert evaluation.questions[0].derived_answer == "A = 4 cm²"
+
+
+async def test_grade_questions_computes_the_score_locally_from_steps() -> None:
+    """EVAL-03: the per-question score is the local sum of awarded points."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, _ = _gateway(_grading(0.5, 1.25))
+
+    evaluation = await grade_questions(
+        questions=[_question(max_score=4.0)],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert evaluation.questions[0].score == 1.75
+    assert evaluation.questions[0].max_score == 4.0
+
+
+async def test_grade_questions_aggregates_the_totals() -> None:
+    """EVAL-03: the totals sum the per-question scores and maximums."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, _ = _gateway(_grading(1.0), _grading(2.0))
+
+    evaluation = await grade_questions(
+        questions=[
+            _question(label="1", max_score=2.0),
+            _question(label="2", max_score=3.0),
+        ],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert evaluation.total_score == 3.0
+    assert evaluation.total_max_score == 5.0
+
+
+async def test_grade_questions_forwards_the_structured_outputs_flag() -> None:
+    """The structured-outputs capability is forwarded to the gateway call."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, complete = _gateway(_grading(1.0))
+
+    await grade_questions(
+        questions=[_question()],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+        supports_structured_outputs=True,
+    )
+
+    call = complete.await_args
+    assert call is not None
+    assert call.kwargs["supports_structured_outputs"] is True
+
+
+async def test_grade_questions_calls_complete_once_per_non_empty_question() -> None:
+    """EVAL-01: exactly one completion per non-empty question, none for empty ones."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, complete = _gateway(_grading(1.0), _grading(1.0))
+
+    await grade_questions(
+        questions=[
+            _question(label="1"),
+            _question(label="2", response_section=""),
+            _question(label="3"),
+        ],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert complete.await_count == 2

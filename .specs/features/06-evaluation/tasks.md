@@ -307,15 +307,15 @@ T9 -> T10
 
 **Done when**:
 
-- [ ] `async grade_questions(*, questions: list[QuestionInput], enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None, client: GatewayClient, settings: Settings | None = None, supports_structured_outputs: bool = False) -> EvaluationResult` is defined
-- [ ] Raises `EvaluationInputError` when `enunciado` is `None` (before any other work)
-- [ ] For each question with an empty `response_section` (whitespace-only), appends `build_empty_question_result(...)` and does **not** call `client.complete` for it
-- [ ] For each non-empty question, resolves `key_source` and the model, calls `build_messages`, and invokes `client.complete(messages, model=<resolved>, response_model=QuestionGradingResponse, supports_structured_outputs=<flag>)`
-- [ ] Composes each `QuestionResult` with `key_source` (deterministic), `derived_answer` (passed through), `score = compute_score(steps)`, `max_score`, and the model's `steps`/`feedback`
-- [ ] Aggregates `EvaluationResult` with `total_score = sum(question scores)` and `total_max_score = sum(max_score)`
-- [ ] Unit tests written (in `tests/test_evaluator.py`, mocking `GatewayClient.complete` with `AsyncMock`): 8 test cases — two questions → two separate `QuestionResult`s; empty `response_section` → zero-score result and `complete()` not called for it; uploaded key → `key_source == UPLOADED`, `derived_answer is None`, `complete()` called with `response_model=QuestionGradingResponse` and the resolved model; no key → `key_source == AI_DERIVED` and `derived_answer` passed through from the model; per-question `score` equals the local sum of `awarded_points`; `total_score` equals the sum of per-question scores; `supports_structured_outputs` forwarded to `complete()`; `complete()` called exactly once per non-empty question — compile, not executed
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [x] `async grade_questions(*, questions: list[QuestionInput], enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None, client: GatewayClient, settings: Settings | None = None, supports_structured_outputs: bool = False) -> EvaluationResult` is defined
+- [x] Raises `EvaluationInputError` when `enunciado` is `None` (before any other work)
+- [x] For each question with an empty `response_section` (whitespace-only), appends `build_empty_question_result(...)` and does **not** call `client.complete` for it
+- [x] For each non-empty question, resolves `key_source` and the model, calls `build_messages`, and invokes `client.complete(messages, model=<resolved>, response_model=QuestionGradingResponse, supports_structured_outputs=<flag>)`
+- [x] Composes each `QuestionResult` with `key_source` (deterministic), `derived_answer` (passed through), `score = compute_score(steps)`, `max_score`, and the model's `steps`/`feedback`
+- [x] Aggregates `EvaluationResult` with `total_score = sum(question scores)` and `total_max_score = sum(max_score)`
+- [x] Unit tests written (in `tests/test_evaluator.py`, mocking `GatewayClient.complete` with `AsyncMock`): 8 test cases — two questions → two separate `QuestionResult`s; empty `response_section` → zero-score result and `complete()` not called for it; uploaded key → `key_source == UPLOADED`, `derived_answer is None`, `complete()` called with `response_model=QuestionGradingResponse` and the resolved model; no key → `key_source == AI_DERIVED` and `derived_answer` passed through from the model; per-question `score` equals the local sum of `awarded_points`; `total_score` equals the sum of per-question scores; `supports_structured_outputs` forwarded to `complete()`; `complete()` called exactly once per non-empty question — compile, not executed
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q`
+- [x] Test count: 8 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

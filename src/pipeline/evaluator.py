@@ -12,6 +12,7 @@ from typing import Self
 from pydantic import BaseModel, Field, model_validator
 
 from src.core.config import Settings, get_settings
+from src.gateway.client import GatewayClient
 
 SYSTEM_PROMPT = """Você é um corretor pedagógico experiente de questões discursivas da \
 segunda fase da UNESP (Vunesp).
@@ -66,9 +67,7 @@ def resolve_grader_model(settings: Settings | None = None) -> str:
     if model:
         return model
 
-    raise EvaluationConfigError(
-        "Nenhum modelo de correção configurado: defina STEM_GRADER_MODEL."
-    )
+    raise EvaluationConfigError("Nenhum modelo de correção configurado: defina STEM_GRADER_MODEL.")
 
 
 class KeySource(str, Enum):  # noqa: UP042 - design fixes the str-Enum contract
@@ -178,8 +177,7 @@ def build_messages(
     """
     parts: list[dict] = [
         _text_part(
-            f"Corrija a questão {question.label} "
-            f"(valor máximo: {question.max_score} pontos)."
+            f"Corrija a questão {question.label} (valor máximo: {question.max_score} pontos)."
         ),
         _text_part(f"Enunciado:\n{question.statement}"),
     ]
@@ -188,17 +186,13 @@ def build_messages(
         parts.extend(_image_part(url) for url in enunciado.image_data_urls)
 
     parts.append(
-        _text_part(
-            f"Resposta do estudante:\n<resposta>\n{question.response_section}\n</resposta>"
-        )
+        _text_part(f"Resposta do estudante:\n<resposta>\n{question.response_section}\n</resposta>")
     )
     parts.extend(_image_part(url) for url in student_image_data_urls)
 
     if key_source is KeySource.UPLOADED:
         parts.append(
-            _text_part(
-                f"Gabarito:\n<espelho>\n{question.answer_key_section or ''}\n</espelho>"
-            )
+            _text_part(f"Gabarito:\n<espelho>\n{question.answer_key_section or ''}\n</espelho>")
         )
         parts.extend(_image_part(url) for url in answer_key_image_data_urls or [])
     else:
@@ -216,9 +210,7 @@ def build_messages(
     ]
 
 
-EMPTY_RESPONSE_FEEDBACK = (
-    "Resposta em branco: nenhuma pontuação atribuída a esta questão."
-)
+EMPTY_RESPONSE_FEEDBACK = "Resposta em branco: nenhuma pontuação atribuída a esta questão."
 
 
 class EvaluationInputError(Exception):
@@ -250,4 +242,71 @@ def build_empty_question_result(
         max_score=max_score,
         steps=[],
         feedback=EMPTY_RESPONSE_FEEDBACK,
+    )
+
+
+async def grade_questions(
+    *,
+    questions: list[QuestionInput],
+    enunciado: EnunciadoInput,
+    student_image_data_urls: list[str],
+    answer_key_image_data_urls: list[str] | None,
+    client: GatewayClient,
+    settings: Settings | None = None,
+    supports_structured_outputs: bool = False,
+) -> EvaluationResult:
+    """Grade each confirmed question separately and aggregate the results.
+
+    Empty responses short-circuit to a zero-score result with no model call.
+    Each non-empty question is graded against its uploaded key section or, when
+    absent, via the single derive-then-grade call.
+    """
+    if enunciado is None:
+        raise EvaluationInputError("O enunciado da questão é obrigatório para a correção.")
+
+    results: list[QuestionResult] = []
+
+    for question in questions:
+        key_source = resolve_key_source(question.answer_key_section)
+
+        if not question.response_section.strip():
+            results.append(
+                build_empty_question_result(
+                    question.label,
+                    key_source,
+                    question.max_score,
+                )
+            )
+            continue
+
+        model = resolve_grader_model(settings)
+        messages = build_messages(
+            question=question,
+            key_source=key_source,
+            enunciado=enunciado,
+            student_image_data_urls=student_image_data_urls,
+            answer_key_image_data_urls=answer_key_image_data_urls,
+        )
+        grading = await client.complete(
+            messages,
+            model=model,
+            response_model=QuestionGradingResponse,
+            supports_structured_outputs=supports_structured_outputs,
+        )
+        results.append(
+            QuestionResult(
+                label=question.label,
+                key_source=key_source,
+                derived_answer=grading.derived_answer,
+                score=compute_score(grading.steps),
+                max_score=question.max_score,
+                steps=grading.steps,
+                feedback=grading.feedback,
+            )
+        )
+
+    return EvaluationResult(
+        questions=results,
+        total_score=sum(result.score for result in results),
+        total_max_score=sum(result.max_score for result in results),
     )
