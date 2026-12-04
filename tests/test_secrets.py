@@ -49,6 +49,7 @@ def test_no_keyring_error_falls_back_to_env(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_unrelated_keyring_error_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
     """CORE-04: only ``NoKeyringError`` is caught; other keyring errors propagate."""
+
     def failing_get_password(service: str, name: str) -> str | None:
         raise keyring.errors.KeyringError("backend failure")
 
