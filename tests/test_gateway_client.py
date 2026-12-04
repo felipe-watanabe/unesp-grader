@@ -2,15 +2,28 @@
 
 from __future__ import annotations
 
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
+import httpx2
 import pytest
+from openai import APIStatusError
+from tenacity import RetryError
 
 from src.core.config import Settings
 from src.core.secrets import SecretNotFoundError
 from src.gateway import client
 from src.gateway.errors import GatewayConfigError
 from src.gateway.providers import OPENROUTER_REFERER, OPENROUTER_TITLE
+
+TRANSIENT_STATUSES = (429, 502, 503, 504)
+NON_TRANSIENT_STATUSES = (400, 500)
+
+
+def _status_error(status_code: int) -> APIStatusError:
+    """Build an ``APIStatusError`` carrying the given HTTP status."""
+    request = httpx2.Request("POST", "https://gateway.test/v1/chat/completions")
+    response = httpx2.Response(status_code, request=request)
+    return APIStatusError("gateway failed", response=response, body=None)
 
 
 def test_build_client_passes_resolved_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -77,3 +90,64 @@ def test_build_client_propagates_missing_secret(monkeypatch: pytest.MonkeyPatch)
 
     with pytest.raises(SecretNotFoundError):
         client.build_client(settings)
+
+
+def test_is_retryable_accepts_transient_statuses() -> None:
+    """GWAY-05: 429, 502, 503, and 504 are all retryable."""
+    for status_code in TRANSIENT_STATUSES:
+        assert client.is_retryable(_status_error(status_code)) is True
+
+
+def test_is_retryable_rejects_non_transient_statuses() -> None:
+    """GWAY-05: 400 and 500 are not retried."""
+    for status_code in NON_TRANSIENT_STATUSES:
+        assert client.is_retryable(_status_error(status_code)) is False
+
+
+async def test_retry_async_retries_then_returns_success() -> None:
+    """GWAY-05: a transient failure is retried and the success returned."""
+    call = AsyncMock(side_effect=[_status_error(503), "success"])
+
+    result = await client.retry_async(
+        call,
+        max_retries=3,
+        retry_min_wait=0.0,
+        retry_max_wait=0.0,
+    )
+
+    assert result == "success"
+    assert call.await_count == 2
+
+
+async def test_retry_async_exhausts_and_surfaces_last_error() -> None:
+    """GWAY-05: exhausted retries surface the last transient status."""
+    call = AsyncMock(side_effect=_status_error(503))
+
+    with pytest.raises(RetryError) as exc_info:
+        await client.retry_async(
+            call,
+            max_retries=2,
+            retry_min_wait=0.0,
+            retry_max_wait=0.0,
+        )
+
+    last_error = exc_info.value.last_attempt.exception()
+    assert isinstance(last_error, APIStatusError)
+    assert last_error.status_code == 503
+    assert call.await_count == 3
+
+
+async def test_retry_async_does_not_retry_non_retryable_error() -> None:
+    """GWAY-05: a non-transient status raises immediately on the first call."""
+    call = AsyncMock(side_effect=_status_error(400))
+
+    with pytest.raises(APIStatusError) as exc_info:
+        await client.retry_async(
+            call,
+            max_retries=3,
+            retry_min_wait=0.0,
+            retry_max_wait=0.0,
+        )
+
+    assert exc_info.value.status_code == 400
+    assert call.await_count == 1

@@ -208,12 +208,12 @@ T8 -> T9
 
 **Done when**:
 
-- [ ] `TRANSIENT_STATUS_CODES = frozenset({429, 502, 503, 504})`
-- [ ] `is_retryable(exc)` returns `True` for `APIStatusError` with a status in the set, else `False`
-- [ ] `retry_async(call, *, max_retries, retry_min_wait, retry_max_wait)` applies `AsyncRetrying(wait=wait_exponential(...), stop=stop_after_attempt(max_retries + 1), retry=retry_if_exception(is_retryable))`
-- [ ] Unit tests written (in `tests/test_gateway_client.py`): 5 test cases — `is_retryable` true for each transient status; false for 400/500; `retry_async` retries then returns success (call count asserted); `retry_async` exhausts and surfaces the last error; non-retryable error raises immediately (one call) — compile, not executed
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 5 test cases declared (no silent deletions)
+- [x] `TRANSIENT_STATUS_CODES = frozenset({429, 502, 503, 504})`
+- [x] `is_retryable(exc)` returns `True` for `APIStatusError` with a status in the set, else `False`
+- [x] `retry_async(call, *, max_retries, retry_min_wait, retry_max_wait)` applies `AsyncRetrying(wait=wait_exponential(...), stop=stop_after_attempt(max_retries + 1), retry=retry_if_exception(is_retryable))`
+- [x] Unit tests written (in `tests/test_gateway_client.py`): 5 test cases — `is_retryable` true for each transient status; false for 400/500; `retry_async` retries then returns success (call count asserted); `retry_async` exhausts and surfaces the last error; non-retryable error raises immediately (one call) — compile, not executed
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
+- [x] Test count: 5 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

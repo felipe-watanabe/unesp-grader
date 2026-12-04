@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from openai import AsyncOpenAI
+from collections.abc import Awaitable, Callable
+from typing import TypeVar
+
+from openai import APIStatusError, AsyncOpenAI
+from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
 
 from src.core.config import Settings, get_settings
 from src.core.secrets import resolve_secret
@@ -13,6 +17,9 @@ from src.gateway.providers import (
 )
 
 GATEWAY_API_KEY_NAME = "gateway_api_key"
+TRANSIENT_STATUS_CODES = frozenset({429, 502, 503, 504})
+
+T = TypeVar("T")
 
 
 def build_client(settings: Settings | None = None) -> AsyncOpenAI:
@@ -33,3 +40,33 @@ def build_client(settings: Settings | None = None) -> AsyncOpenAI:
         default_headers=default_headers,
         max_retries=0,
     )
+
+
+def is_retryable(exc: BaseException) -> bool:
+    """Return True only for transient gateway status codes."""
+    return isinstance(exc, APIStatusError) and exc.status_code in TRANSIENT_STATUS_CODES
+
+
+async def retry_async(
+    call: Callable[[], Awaitable[T]],
+    *,
+    max_retries: int,
+    retry_min_wait: float,
+    retry_max_wait: float,
+) -> T:
+    """Run ``call`` with exponential backoff on transient gateway failures.
+
+    Retries are exhausted into ``tenacity.RetryError`` so callers can surface
+    the last HTTP status deterministically.
+    """
+    retryer = AsyncRetrying(
+        wait=wait_exponential(
+            multiplier=1,
+            min=retry_min_wait,
+            max=retry_max_wait,
+        ),
+        stop=stop_after_attempt(max_retries + 1),
+        retry=retry_if_exception(is_retryable),
+    )
+    result: T = await retryer(call)
+    return result
