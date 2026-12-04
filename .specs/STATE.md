@@ -34,6 +34,14 @@
 - **Date**: 2026-12-03
 - **Status**: active
 
+### AD-005
+- **Decision**: For `provider=cloudflare`, `build_client` reuses the resolved `gateway_api_key` as the Cloudflare AI Gateway token — sent as `cf-aig-authorization: Bearer <token>` and also as the SDK `api_key`. No separate `cf_aig_authorization` field.
+- **Reason**: `02-core` `Settings` has no CF-token field; a single key suffices for the MVP and avoids a cross-feature settings change.
+- **Trade-off**: Cloudflare users cannot use a token distinct from the provider key.
+- **Scope**: `src/gateway/`
+- **Date**: 2026-12-03
+- **Status**: active
+
 ## Handoff
 
 - **Feature**: all 10 features (`.specs/features/01-…-10-*/`)
