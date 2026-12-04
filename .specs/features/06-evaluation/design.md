@@ -22,7 +22,7 @@ graph TD
     LOOP --> KS["resolve_key_source(answer_key_section)"]
     LOOP --> RM["resolve_grader_model() -> stem_grader_model"]
     LOOP --> BM["build_messages()"]
-    BM --> STM["statement (text | enunciado file images | embedded instruction)"]
+    BM --> STM["statement (text | enunciado file images)"]
     BM --> RSP["response section text + student colour originals"]
     BM --> KEY["answer-key section text + original key images OR derive instruction"]
     LOOP --> C["GatewayClient.complete() (one per question)"]
@@ -82,8 +82,8 @@ All in `src/pipeline/evaluator.py` (single module, mirroring `05-transcription`'
 - **Purpose**: Discriminate the answer-key source and the three enunciado modes; enforce enunciado presence/shape at construction.
 - **Interfaces**:
   - `KeySource(str, Enum)` — `UPLOADED = "uploaded"`, `AI_DERIVED = "ai_derived"`.
-  - `EnunciadoSource(str, Enum)` — `TEXT = "text"`, `FILE = "file"`, `EMBEDDED = "embedded"`.
-  - `EnunciadoInput(BaseModel)` — `source: EnunciadoSource`, `text: str | None = None`, `image_data_urls: list[str] = []`, with a `@model_validator(mode="after")` that raises a Pydantic `ValidationError` (pt-BR message) when `TEXT` has empty text or `FILE` has no images. `EMBEDDED` requires neither.
+  - `EnunciadoSource(str, Enum)` — `TEXT = "text"`, `FILE = "file"`.
+  - `EnunciadoInput(BaseModel)` — `source: EnunciadoSource`, `text: str | None = None`, `image_data_urls: list[str] = []`, with a `@model_validator(mode="after")` that raises a Pydantic `ValidationError` (pt-BR message) when `TEXT` has empty text or `FILE` has no images.
 - **Dependencies**: `enum`, `pydantic`.
 - **Reuses**: none (new).
 
@@ -169,7 +169,6 @@ class KeySource(str, Enum):
 class EnunciadoSource(str, Enum):
     TEXT = "text"
     FILE = "file"
-    EMBEDDED = "embedded"
 ```
 
 ### `EnunciadoInput`
@@ -232,7 +231,7 @@ class EvaluationResult(BaseModel):           # the whole run
 
 | Error Scenario | Handling | User Impact |
 | --- | --- | --- |
-| `enunciado` missing (not embedded) | `grade_questions()` raises `EvaluationInputError` (pt-BR) before any work | Rejected request with a clear validation message |
+| `enunciado` missing | `grade_questions()` raises `EvaluationInputError` (pt-BR) before any work | Rejected request with a clear validation message |
 | `TEXT` enunciado with empty text / `FILE` with no images | `EnunciadoInput` model validator raises a Pydantic `ValidationError` (pt-BR) | Rejected at construction |
 | `QuestionInput.max_score <= 0` (the "no `max_score`" edge case) | `QuestionInput` model validator raises a Pydantic `ValidationError` (pt-BR) | Rejected at construction |
 | Empty `response_section` for a question | Short-circuit: that question yields a zero-score `QuestionResult` with a pt-BR rationale; no model call for it | Zero score + "empty response" note for that question only |
@@ -246,8 +245,8 @@ class EvaluationResult(BaseModel):           # the whole run
 
 | Concern | Location | Impact | Mitigation |
 | --- | --- | --- | --- |
-| Downstream `07-persistence` / `08-export` / `09-api` reference the old single-question `GradingResult`, `grade_question()`, and `compute_total_score()` contract | `.specs/features/07-persistence`, `08-export`, `09-api` | These features will not compile against the new per-question `QuestionResult`/`EvaluationResult`/`grade_questions()` contract | They are later in the build order and must be regenerated to match this design; surfaced as an open decision below |
-| AD-003 says the answer key is "never OCR'd to text"; the updated spec now requires "OCR'd + user-edited text PLUS original image" | `.specs/STATE.md` AD-003 | A stale active decision contradicts the confirmed spec | Surfaced as an open decision: AD-003 should be superseded (or clarified) before Execute; this design conforms to the *spec* |
+| Downstream `07-persistence` / `08-export` / `09-api` consume the per-question `QuestionResult`/`EvaluationResult`/`grade_questions()` contract | `.specs/features/07-persistence`, `08-export`, `09-api` | None — they have already been regenerated to match | Already resolved; no action |
+| AD-003 says the answer key is "never OCR'd to text"; the updated spec requires "OCR'd + user-edited text PLUS original image" | `.specs/STATE.md` AD-003 | (resolved) | AD-003 is already marked "superseded by AD-004" in `STATE.md`; this design conforms to AD-004 |
 | Single "derive + grade" call per question may trade derive quality for fewer round-trips | `evaluator.py` (build_messages prompt) | A weaker derived answer skews the AI-derived grade | Prompt isolates the two sub-tasks explicitly (derive first, then grade); surfaced as an open decision; two-step (approach C) is a drop-in |
 | Model could return a per-question score inconsistent with its `steps` | `QuestionGradingResponse` has no score; `QuestionResult.score` is computed locally | Wrong scores reported to the user | `compute_score()` sums `awarded_points` locally; the model never supplies the score |
 | Model could mis-flag the answer-key source | `key_source` is not a model field | Incorrect "uploaded vs AI-derived" flag | `resolve_key_source()` derives it deterministically from `answer_key_section` |
@@ -277,8 +276,8 @@ class EvaluationResult(BaseModel):           # the whole run
 3. **How the edited answer-key text + original image are BOTH passed.** Chosen: the edited text is matched per question into `answer_key_section` (via `match_sections` on the edited key) and passed as a text part; the original answer key is passed as **whole-document page images** (`answer_key_image_data_urls`, document-level, shared across all questions). Confirm the image granularity is page-level (not per-section), and how the edited text is represented for `match_sections` (line structure preserved, or a single free-text block?).
 4. **`max_score` as a required input.** The model needs the question's point value to award proportional credit. Confirm `QuestionInput.max_score` is the intended contract (the API/UI must supply it) and that a non-positive value is a validation error.
 5. **AD-003 conflict.** AD-003 ("never OCR'd to text") contradicts the updated spec ("OCR'd + user-edited text PLUS image"). This design conforms to the spec. Confirm AD-003 should be superseded/clarified (a `STATE.md` change outside this feature's scope).
-6. **Downstream regeneration.** `07-persistence`, `08-export`, `09-api` reference the old single-question `GradingResult`/`grade_question()`/`compute_total_score()` contract and must be regenerated to match `QuestionResult`/`EvaluationResult`/`grade_questions()`.
-7. **Embedded-enunciado interaction with the confirmed-question list.** EVAL-10 instructs the grader to *extract* the questions from the transcription + original image, yet EVAL-01 grades a *list* of confirmed questions. Confirm how embedded mode produces that list (grader extracts → caller re-runs `detect_questions`? or a single unlabeled question?).
+6. **Downstream regeneration — RESOLVED.** `07-persistence`, `08-export`, `09-api` already use `QuestionResult`/`EvaluationResult`/`grade_questions()`; no regeneration needed.
+7. **Embedded-enunciado handling — RESOLVED.** The evaluator models the statement as TEXT or FILE only (`EnunciadoSource.EMBEDDED` is dropped). Embedded mode is handled upstream: the UI re-transcribes the response document as `document_type="statement"` (OCR-cache-cheap) to obtain the question list, then evaluates with the statement in FILE mode. No grader-side question extraction.
 8. **Empty response + AI-derive interaction.** Chosen: an empty `response_section` short-circuits to a zero-score result with no model call and **no derivation** (`derived_answer=None`). Confirm derivation is not attempted for an empty response.
 9. **Key source granularity.** Chosen: per-question, driven by `answer_key_section` (non-empty → `UPLOADED`). Confirm per-question rather than a single run-level flag.
 

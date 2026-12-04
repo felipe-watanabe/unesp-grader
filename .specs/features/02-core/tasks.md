@@ -16,7 +16,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ## Inline design decisions
 
-- **Settings model** (`src/core/config.py`): `Settings(BaseSettings)` with `model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")`. Fields default to empty strings (config-driven, never hardcoded) except `api_base_url` (loopback default mandated by `AGENTS.md`) and `ocr_model_fallbacks` (comma-separated fallback chain, config-driven and overridable via env/`.env`).
+- **Settings model** (`src/core/config.py`): `Settings(BaseSettings)` with `model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")`. All fields default to empty strings (config-driven, never hardcoded), including `ocr_model_fallbacks` (comma-separated fallback chain, empty by default, overridable via env/`.env`).
 - **Secrets mapping** (`src/core/secrets.py`): the secret name is the Settings field name (MVP resolves `gateway_api_key` only). `CF_ACCOUNT_ID` / `CF_GATEWAY_ID` are identifiers, not credentials, so they remain `.env`-only config (still gitignored, still never committed) and are not keyring-resolved.
 - **Keyring contract**: service name `"unesp-grader"`, username = secret field name. `resolve_secret` catches only `keyring.errors.NoKeyringError` (per CORE-04); an empty/`None` keyring entry is treated as "missing" and falls back to `.env` (per the spec edge case). `keyring_backend_status()` (consumed by `09-api` health) catches `keyring.errors.KeyringError` so a health probe never crashes.
 - **Permission guard** (`src/core/config.py`): emits a **warning** (never hard-fails) via the `logging` module when the `.env` file's group/other bits are set on POSIX. Wired into `get_settings()` so the warning fires on config load.
@@ -30,7 +30,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command (used only in the Test Execution phase) |
 | --- | --- | --- | --- | --- |
-| Config (pydantic-settings `Settings`) | unit | CORE-01: nine fields exposed; defaults populate; no secret seeded; `.env` loads | `tests/test_config.py` | `pytest -q -m "not integration"` |
+| Config (pydantic-settings `Settings`) | unit | CORE-01: eight fields exposed; defaults populate; no secret seeded; `.env` loads | `tests/test_config.py` | `pytest -q -m "not integration"` |
 | Secrets manager (`resolve_secret`) | unit | CORE-03, CORE-04 + both listed edge cases (missing everywhere → named error; keyring lacks entry → `.env`) | `tests/test_secrets.py` | `pytest -q -m "not integration"` |
 | POSIX `.env` permission guard | unit | CORE-05 + loose / ok / missing-file / non-POSIX branches | `tests/test_config.py` | `pytest -q -m "not integration"` |
 
@@ -83,12 +83,12 @@ T4 -> T5
 
 ### T1: Create `src/core/config.py` (`Settings` + `get_settings`)
 
-**What**: Create the `src/core` package (`__init__.py`) and the pydantic-settings `Settings` model exposing the nine config fields, plus a cached `get_settings()` factory.
+**What**: Create the `src/core` package (`__init__.py`) and the pydantic-settings `Settings` model exposing the eight config fields, plus a cached `get_settings()` factory.
 **Where**: `src/core/config.py`
 **Depends on**: None
 **Reuses**: 01-platform scaffolding (`pyproject.toml` with `pydantic-settings` dependency, `src/__init__.py`)
 
-> **CORE-02 note**: `.env.example` (empty placeholders for the same nine fields) is already shipped by `01-platform` T2. Do **not** re-create that file here; this task only keeps the `Settings` field names/defaults aligned with it.
+> **CORE-02 note**: `.env.example` (preset non-secret defaults + empty secrets for the same eight fields) is already shipped by `01-platform` T2. Do **not** re-create that file here; this task only keeps the `Settings` field names/defaults aligned with it.
 
 **Requirement**: CORE-01, CORE-02
 
@@ -99,9 +99,9 @@ T4 -> T5
 **Done when**:
 
 - [ ] `src/core/__init__.py` package marker exists
-- [ ] `Settings(BaseSettings)` declares the nine CORE-01 fields: `gateway_provider`, `gateway_base_url`, `gateway_api_key`, `cf_account_id`, `cf_gateway_id`, `ocr_model`, `essay_grader_model`, `stem_grader_model`, `api_base_url`
-- [ ] `Settings` also declares the config-driven `ocr_model_fallbacks: str` field, defaulting to `"google/gemini-4-argon,google/gemini-3.8-flash"` (comma-separated; overridable via env/`.env`)
-- [ ] `api_base_url` defaults to `http://127.0.0.1:8000/api/v1`; all remaining CORE-01 fields default to `""` (config-driven, never hardcoded)
+- [ ] `Settings(BaseSettings)` declares the eight CORE-01 fields: `gateway_provider`, `gateway_base_url`, `gateway_api_key`, `cf_account_id`, `cf_gateway_id`, `ocr_model`, `essay_grader_model`, `stem_grader_model`
+- [ ] `Settings` also declares the config-driven `ocr_model_fallbacks: str` field, defaulting to `""` (empty — comma-separated; overridable via env/`.env`)
+- [ ] Every CORE-01 field defaults to `""` (config-driven, never hardcoded); no non-empty default is seeded in code
 - [ ] `ocr_model_fallback_list` (property/helper) parses `ocr_model_fallbacks` into a `list[str]`, trimming whitespace and dropping empty entries
 - [ ] `model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")`
 - [ ] `get_settings()` returns a cached singleton (module-level `_settings`)

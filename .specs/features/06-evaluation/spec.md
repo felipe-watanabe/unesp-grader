@@ -24,14 +24,14 @@ Transcription alone does not grade a student. Stage 2 must grade one or more con
 
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Question grader model | `openai/gpt-6.2-sol`, overridable via `STEM_GRADER_MODEL` | Initial-spec default; slug re-verified against the live catalog at design time | y |
+| Question grader model | `deepseek-flash` (bare slug, vision-capable), overridable via `STEM_GRADER_MODEL` | DeepSeek-first preset (see `local-docs/model_selection_recommendation.md`); re-verified at design time | y |
 | Question grader vision | Must be vision-capable | The answer key, enunciado, student answer, and embedded figures may be passed as images | y |
 | Answer key handling | OCR'd and user-edited text PLUS the original image, both passed to the grader | User decision: reviewable/editable key with figures preserved | y |
 | Answer key fallback | When no key is uploaded, the grader derives the correct answer itself | The user asked to use AI capabilities to obtain the answer | y |
 | Enunciado file input | Rasterized to images and passed multimodally | Consistent with the answer-key decision | y |
-| Enunciado embedded input | Grader extracts the question from the transcription + original image | The question is already in the student's uploaded document | y |
+| Enunciado embedded input | The response document is re-transcribed as the statement (`document_type=statement`) to detect its questions; the response images are passed to the grader as the statement (FILE mode) | The question is already in the student's uploaded document; the OCR cache makes the re-transcribe pass cheap | y |
 | Grading granularity | Per-question: each confirmed question gets its own score, partial credit, and feedback | User decision | y |
-| Essay grader model (future) | `anthropic/claude-sonnet-5.5`, overridable via `ESSAY_GRADER_MODEL` | Initial-spec default; deferred with essay grading | y |
+| Essay grader model (future) | `deepseek-flash` (bare slug, vision-capable), overridable via `ESSAY_GRADER_MODEL` | DeepSeek-first preset; deferred with essay grading | y |
 | Line-count penalties (future) | Configurable/versioned, never hardcoded | Non-official heuristics; revalidate before essay release | y |
 
 **Open questions:** none - all resolved or logged above.
@@ -88,7 +88,7 @@ Transcription alone does not grade a student. Stage 2 must grade one or more con
 
 1. WHEN the enunciado is provided as typed text THEN the system SHALL pass it to the grader as text.
 2. WHEN the enunciado is uploaded as a PDF or image THEN the system SHALL rasterize it and SHALL pass its page image(s) to the grader.
-3. WHEN the user marks the enunciado as embedded in the student answer THEN the system SHALL instruct the grader to extract the questions from the provided transcription and original image.
+3. WHEN the user marks the enunciado as embedded in the student answer THEN the system SHALL re-transcribe the response document as the statement to detect its questions, and SHALL pass the response images to the grader as the statement source (FILE mode).
 
 **Independent Test**: Grade the same question using each of the three enunciado modes and confirm the grader receives the question in every case.
 

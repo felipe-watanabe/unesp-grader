@@ -13,7 +13,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 ---
 
-> **Deferred requirements (NO tasks — do not build in this feature).** Essay grading (EVAL-11..EVAL-16) and the text-only grading toggle (EVAL-17) are P2 and deferred per `AGENTS.md` ("Question grading is the MVP"). `ESSAY_GRADER_MODEL` and the Vunesp rubric remain unbuilt; `essay_grader_model` is already declared in `02-core` `Settings` for a future feature. This feature builds only the P1 per-question grading scope (EVAL-01..EVAL-10).
+> **Deferred requirements (NO tasks — do not build in this feature).** Essay grading (EVAL-11..EVAL-16) and the text-only grading toggle (EVAL-17) are P2 and deferred per `AGENTS.md` ("Question grading is the MVP"). `ESSAY_GRADER_MODEL` and the Vunesp rubric remain unbuilt; `essay_grader_model` is already declared in `02-core` `Settings` for a future feature. This feature builds only the P1 per-question grading scope (EVAL-01..EVAL-09); EVAL-10 (embedded enunciado) is satisfied by 09-api/10-ui's re-transcribe flow, not the evaluator.
 
 ---
 
@@ -23,12 +23,12 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 
 | Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command (used only in the Test Execution phase) |
 | --- | --- | --- | --- | --- |
-| Enums & enunciado input (`KeySource`, `EnunciadoSource`, `EnunciadoInput`) | unit | EVAL-07 (key-source flag values), EVAL-08/09/10 (enunciado modes) + the missing/empty enunciado edges (TEXT empty / FILE empty / EMBEDDED valid) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
+| Enums & enunciado input (`KeySource`, `EnunciadoSource`, `EnunciadoInput`) | unit | EVAL-07 (key-source flag values), EVAL-08/09 (enunciado modes) + the missing/empty enunciado edges (TEXT empty / FILE empty) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Per-question input (`QuestionInput`) | unit | EVAL-01 (matched response/answer-key sections + `max_score`) + the "no `max_score`" edge case | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Result schema (`StepFeedback`, `QuestionGradingResponse`, `QuestionResult`, `EvaluationResult`) | unit | EVAL-03 (per-question score/steps/feedback shape), EVAL-07 (`key_source`/`derived_answer` per result) + JSON round-trip + invalid-input errors | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Prompt (`SYSTEM_PROMPT`) | unit | EVAL-02 (step-by-step; derivations/units/concepts), EVAL-03 (proportional credit, pt-BR JSON), EVAL-06 (derive when no key) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Model resolution (`resolve_grader_model`) | unit | EVAL-01 config-driven `stem_grader_model` + fail-fast when unset | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
-| Message builder (`build_messages`) | unit | EVAL-04 (edited key text + key images), EVAL-05 (key images passed), EVAL-08 (text), EVAL-09 (file images), EVAL-10 (embedded instruction) + student originals always present + max_score/label | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
+| Message builder (`build_messages`) | unit | EVAL-04 (edited key text + key images), EVAL-05 (key images passed), EVAL-08 (text), EVAL-09 (file images) + student originals always present + max_score/label (EVAL-10 is handled by 09-api's re-transcribe, not the evaluator) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Local helpers (`resolve_key_source`, `compute_score`, `build_empty_question_result`) | unit | EVAL-07 (deterministic per-question flag), EVAL-03 (local score) + empty-response edge | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 | Orchestration (`grade_questions`) | unit | EVAL-01/03/06/07 1:1 + per-question empty-response + `supports_structured_outputs` forwarding (gateway mocked) | `tests/test_evaluator.py` | `pytest -q -m "not integration"` |
 
@@ -58,7 +58,7 @@ Phases are ordered and run sequentially - each phase completes before the next b
 
 **Worker profile**: judgement
 
-The data contract: the answer-key/enunciado enums and enunciado input model, the per-question input model, and the per-question + top-level result schemas. This is EVAL-01 (per-question input), EVAL-03/07 (result shape + key-source flag), and EVAL-08/09/10 (enunciado modes).
+The data contract: the answer-key/enunciado enums and enunciado input model, the per-question input model, and the per-question + top-level result schemas. This is EVAL-01 (per-question input), EVAL-03/07 (result shape + key-source flag), and EVAL-08/09 (enunciado modes).
 
 ```
 T1 -> T2
@@ -70,7 +70,7 @@ T2 -> T3
 
 **Worker profile**: judgement
 
-The pt-BR pedagogical grading prompt, the config-driven grader-model resolver, the per-question multimodal message builder (all three enunciado modes, answer-key text + images vs derive instruction, student originals), the deterministic local helpers, and the `grade_questions()` entry point that ties them to `03-gateway`'s `complete()`. This is EVAL-02/03/06 (prompt), EVAL-01 (model selection), EVAL-04/05/08/09/10 (message builder), EVAL-03/07 (helpers), and EVAL-01/03/06/07 (orchestration).
+The pt-BR pedagogical grading prompt, the config-driven grader-model resolver, the per-question multimodal message builder (the two enunciado modes, answer-key text + images vs derive instruction, student originals), the deterministic local helpers, and the `grade_questions()` entry point that ties them to `03-gateway`'s `complete()`. This is EVAL-02/03/06 (prompt), EVAL-01 (model selection), EVAL-04/05/08/09 (message builder), EVAL-03/07 (helpers), and EVAL-01/03/06/07 (orchestration).
 
 ```
 T4 -> T6
@@ -95,12 +95,12 @@ T9 -> T10
 
 ### T1: Add `KeySource`, `EnunciadoSource` + `EnunciadoInput` to `evaluator.py`
 
-**What**: Create `src/pipeline/evaluator.py` with the answer-key source enum, the enunciado source enum, and the enunciado input model (with mode validation for the three sources).
+**What**: Create `src/pipeline/evaluator.py` with the answer-key source enum, the enunciado source enum, and the enunciado input model (with mode validation for the two sources).
 **Where**: `src/pipeline/evaluator.py`
 **Depends on**: None
 **Reuses**: `src/pipeline/__init__.py` (package marker already created by `05-transcription`); `pydantic.BaseModel`/`Field`/`model_validator` (same pattern as `05-transcription`'s models)
 
-**Requirement**: EVAL-07 (key-source flag values), EVAL-08, EVAL-09, EVAL-10 (enunciado modes + missing-enunciado rejection)
+**Requirement**: EVAL-07 (key-source flag values), EVAL-08, EVAL-09 (enunciado modes + missing-enunciado rejection)
 
 **Tools**:
 - MCP: NONE
@@ -109,12 +109,12 @@ T9 -> T10
 **Done when**:
 
 - [ ] `KeySource(str, Enum)` defined with `UPLOADED = "uploaded"` and `AI_DERIVED = "ai_derived"`
-- [ ] `EnunciadoSource(str, Enum)` defined with `TEXT = "text"`, `FILE = "file"`, `EMBEDDED = "embedded"`
+- [ ] `EnunciadoSource(str, Enum)` defined with `TEXT = "text"` and `FILE = "file"`
 - [ ] `EnunciadoInput(BaseModel)` defined with `source: EnunciadoSource`, `text: str | None = None`, and `image_data_urls: list[str]` defaulting to `[]`
-- [ ] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `source == TEXT` and `text` is empty, and when `source == FILE` and `image_data_urls` is empty; `EMBEDDED` requires neither
-- [ ] Unit tests written (in `tests/test_evaluator.py`): 8 test cases — `KeySource` members/values; `EnunciadoSource` members/values; `TEXT` with text valid; `TEXT` with empty text → `ValidationError`; `TEXT` with no text → `ValidationError`; `FILE` with images valid; `FILE` with no images → `ValidationError`; `EMBEDDED` with no text/images valid — compile, not executed
+- [ ] `@model_validator(mode="after")` raises a Pydantic `ValidationError` (pt-BR message) when `source == TEXT` and `text` is empty, and when `source == FILE` and `image_data_urls` is empty
+- [ ] Unit tests written (in `tests/test_evaluator.py`): 7 test cases — `KeySource` members/values; `EnunciadoSource` members/values; `TEXT` with text valid; `TEXT` with empty text → `ValidationError`; `TEXT` with no text → `ValidationError`; `FILE` with images valid; `FILE` with no images → `ValidationError` — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 8 test cases declared (no silent deletions)
+- [ ] Test count: 7 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -238,7 +238,7 @@ T9 -> T10
 **Depends on**: T1, T2, T4
 **Reuses**: `src/pipeline/evaluator.py` (`SYSTEM_PROMPT`, `EnunciadoInput`, `EnunciadoSource`, `QuestionInput`, `KeySource`)
 
-**Requirement**: EVAL-04, EVAL-05, EVAL-08, EVAL-09, EVAL-10
+**Requirement**: EVAL-04, EVAL-05, EVAL-08, EVAL-09
 
 **Tools**:
 - MCP: NONE
@@ -249,12 +249,12 @@ T9 -> T10
 - [ ] `build_messages(*, question: QuestionInput, key_source: KeySource, enunciado: EnunciadoInput, student_image_data_urls: list[str], answer_key_image_data_urls: list[str] | None) -> list[dict]` is defined
 - [ ] Returns a system message `{"role": "system", "content": SYSTEM_PROMPT}` followed by a user message whose `content` is a list of text/image parts
 - [ ] Emits a pt-BR instruction text part carrying the question `label` and `max_score`
-- [ ] Enunciado `TEXT` → a text part with `question.statement`; `FILE` → a text part with `question.statement` plus `image_url` parts for each `enunciado.image_data_urls`; `EMBEDDED` → a pt-BR text part instructing extraction of the question from the response transcription + original image (no separate statement text)
+- [ ] Enunciado `TEXT` → a text part with `question.statement`; `FILE` → a text part with `question.statement` plus `image_url` parts for each `enunciado.image_data_urls`
 - [ ] Emits a text part with the `response_section` plus `image_url` parts for each `student_image_data_urls` (always, for P1)
 - [ ] `key_source == UPLOADED` → a pt-BR label text part with `question.answer_key_section` plus `image_url` parts for each `answer_key_image_data_urls` (when non-empty); `key_source == AI_DERIVED` → a pt-BR text part instructing derivation (fill `derived_answer`)
-- [ ] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 11 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; `EMBEDDED` mode → a text part instructs extraction; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part — compile, not executed
+- [ ] Unit tests written (in `tests/test_evaluator.py`, building `QuestionInput`/`EnunciadoInput` fixtures in-test): 10 test cases — first message is `role="system"` with `content == SYSTEM_PROMPT`; second message is `role="user"` with a list `content`; `TEXT` mode → statement text present in a text part; `FILE` mode → enunciado images present as `image_url` parts; response section text present; student originals present as `image_url` parts; `UPLOADED` → answer-key section text present in a text part; `UPLOADED` → answer-key images present as `image_url` parts; `AI_DERIVED` → a text part instructs derivation; `label` and `max_score` appear in an instruction text part — compile, not executed
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
-- [ ] Test count: 11 test cases declared (no silent deletions)
+- [ ] Test count: 10 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
@@ -334,7 +334,7 @@ T9 -> T10
 **Done when**:
 
 - [ ] `pytest -q -m "not integration"` exits 0
-- [ ] Executed count matches the 55 unit tests authored (8 + 6 + 7 + 6 + 3 + 11 + 6 + 8), no deletions or skips
+- [ ] Executed count matches the 53 unit tests authored (7 + 6 + 7 + 6 + 3 + 10 + 6 + 8), no deletions or skips
 - [ ] Each fix is its own atomic commit; no test weakened, skipped, or deleted
 
 **Tests**: run-only
@@ -356,7 +356,7 @@ T9 -> T10
 **Done when**:
 
 - [ ] `pytest -q && ruff check . && ruff format --check .` exits 0
-- [ ] Executed count = 55 (total authored across dev tasks); every skip justified
+- [ ] Executed count = 53 (total authored across dev tasks); every skip justified
 
 **Tests**: run-only
 **Gate**: test-all

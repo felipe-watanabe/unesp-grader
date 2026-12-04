@@ -103,9 +103,9 @@ T8 -> T9
 
 ---
 
-### T2: Create `.gitignore` and `.env.example`
+### T2: Align `.gitignore` and `.env.example`
 
-**What**: The zero-credential ignore rules and the empty env template.
+**What**: The zero-credential ignore rules and the env template (preset non-secrets, empty secrets). Both files already exist at the repo root — extend, don't clobber.
 **Where**: `.gitignore`
 **Depends on**: T1
 **Reuses**: N/A
@@ -118,7 +118,7 @@ T8 -> T9
 **Done when**:
 
 - [ ] `.gitignore` ignores `.env`, `.env.*` (except `.env.example`), `*.db`, `*.sqlite*`, `data/`, `uploads/`, `.venv/`, `__pycache__/`
-- [ ] `.env.example` lists empty placeholders for `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, `STEM_GRADER_MODEL`, `API_BASE_URL`
+- [ ] `.env.example` lists `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, `STEM_GRADER_MODEL` — non-secret fields preset (`GATEWAY_PROVIDER=deepseek`, model slugs `deepseek-flash`), every secret field empty
 - [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests`
 
 **Tests**: none

@@ -60,7 +60,7 @@ Implement these tasks with the `tlc-spec-driven` skill: **activate it by name an
 8. **Dimension cap value + PDF applicability.** Chosen: `MAX_UPLOAD_DIMENSION = 8000` px, enforced on image uploads via Pillow dimensions; PDF page-dimension checking is deferred (rasterization lives in 04-vision, not 07). Confirm `8000` + image-only.
 9. **Question text field naming.** Chosen: the DB column and `QuestionRecord` use English `text`, mapped from 05-transcription's `Question.texto`. Confirm the English field name (consistent with the language mandate).
 10. **Evaluation totals.** Chosen: `total_score`/`total_max_score` are NOT stored as columns — they are recomputed from `question_results` (and `get_session` reconstructs the `list[QuestionResult]`, letting 08-export rebuild `EvaluationResult`). Confirm recompute-not-store.
-11. **Async test mechanism.** Chosen: `pytest-asyncio` in `asyncio_mode = "auto"` (as assumed by 03-gateway/05-transcription), with the `integration` marker from `AGENTS.md`. If pytest-asyncio is not added by 01-platform, tests wrap calls in `asyncio.run()`. Confirm the plugin is present.
+11. **Async test mechanism — RESOLVED.** `pytest-asyncio` with `asyncio_mode = "auto"` is already added by `01-platform` T1 (dev deps + `[tool.pytest.ini_options]`).
 
 ## Test Coverage Matrix
 

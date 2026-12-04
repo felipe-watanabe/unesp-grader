@@ -23,7 +23,7 @@ Grading depends on faithful OCR of handwritten exam sheets, and now on structuri
 
 | Assumption / decision | Chosen default | Rationale | Confirmed? |
 | --- | --- | --- | --- |
-| Default OCR model | `google/gemini-4-argon`, overridable to `google/gemini-3.8-flash` via `OCR_MODEL` | Initial-spec default; slug re-verified against the live catalog at design time | y |
+| Default OCR model | `deepseek-flash` (bare slug, vision-capable), overridable via `OCR_MODEL` | DeepSeek-first preset (see `local-docs/model_selection_recommendation.md`); re-verified at design time | y |
 | Fallback chain | Config-driven via `ocr_model_fallbacks` | User decision | y |
 | Transcription prompt language | pt-BR | Mandated by the language/localization mandate | y |
 | Crossed-out / illegible markers | `[RASURA]` for crossed-out, `[ILEGÍVEL]` for illegible | Mandated by the initial spec | y |

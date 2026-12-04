@@ -22,7 +22,7 @@ Machine-readable guidance for LLM coding agents working in this repository.
 
 - **Zero credentials committed.** No API keys, account IDs, or tokens in code or history.
 - Resolve secrets via `src/core/secrets.py`: OS keyring first, `.env` fallback (pydantic-settings). Catch `keyring.errors.NoKeyringError`.
-- `.env` and `.env.*` are gitignored; `.env.example` holds empty placeholders only.
+- `.env` and `.env.*` are gitignored; `.env.example` presets safe non-secret defaults (provider, model slugs) and keeps every secret field empty.
 - Never log or return raw keys (e.g. `/api/v1/health` masks the gateway provider).
 
 ## Tech stack

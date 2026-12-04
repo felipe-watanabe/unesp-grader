@@ -28,7 +28,7 @@ Users need a web interface to upload multi-photo documents (response, statement,
 | Editable transcription state | Streamlit session state holds in-memory line edits for both response and answer key before submission | Human-in-the-loop OCR corrections need edit-before-grade | y |
 | Document upload | Multi-file uploaders for response, statement, and answer key (PDF or image) | User decision: multi-photo upload | y |
 | Question confirmation | A checklist of detected questions (from the statement); the user checks which to grade | User decision | y |
-| Enunciado input | Text box, a multi-file PDF/image uploader, or a checkbox marking it embedded in the student answer | The question statement may already be in the answer document | y |
+| Enunciado input | Text box, a multi-file PDF/image uploader, or a checkbox marking it embedded in the student answer (embedded re-transcribes the response as `statement` for question detection) | The question statement may already be in the answer document | y |
 | Answer-key input | Optional multi-file PDF/image uploader; transcribed and editable; omitted means the grader derives the answer with AI | User decision | y |
 
 **Open questions:** none - all resolved or logged above.

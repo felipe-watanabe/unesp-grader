@@ -85,7 +85,7 @@ The UI **cannot import** backend code, so "reuse" is by *contract reference*, no
 | `Transcription` / `TranscriptionLine` shapes | `.specs/features/05-transcription` | Reference-only: `linhas` (`numero`/`texto`) + `total_linhas_validas` + `observacoes_visuais`, mirrored as `Line`/`Transcription` |
 | `Question` shape | `.specs/features/05-transcription` `questions.py` | Reference-only: `label` + `texto`, mirrored as `DetectedQuestion` |
 | `StepFeedback` / `QuestionResult` / `EvaluationResult` / `KeySource` shapes | `.specs/features/06-evaluation` | Reference-only: per-question results + totals; `key_source ∈ {"uploaded", "ai_derived"}` |
-| `API_BASE_URL` setting | `.specs/features/02-core` `Settings` | Read **via `os.environ`**, not `src.core` (which is import-forbidden); default `http://127.0.0.1:8000/api/v1` |
+| `API_BASE_URL` env var | OS environment (no backend field — `api_base_url` was dropped from `02-core`) | Read **via `os.environ`**; fallback `DEFAULT_API_BASE_URL = http://127.0.0.1:8000/api/v1` |
 | Streamlit loopback config | `.streamlit/config.toml` (01-platform) | Already binds `127.0.0.1` + headless + telemetry-off; `app.py` runs under it |
 | CLI launch | `src/cli.py` (01-platform) | Already launches `streamlit run src/ui/app.py` as a subprocess — no UI change |
 
@@ -291,7 +291,7 @@ Every failure surfaces as a pt-BR `ApiError`; `app.py` renders `st.error(err.mes
 | `app.py` must not be importable in tests | `src/ui/app.py` | Importing it executes Streamlit code | Import-boundary test uses `ast`, never imports `app.py` |
 | Wire contract drift (field renames) | `models.py` mirrors `09-api` | A renamed field breaks parsing silently | `from_dict` is strict (`KeyError` on missing field); field names kept 1:1 with `09-api/design.md` |
 | pt-BR identifiers in the mirror dataclasses (`numero`/`texto`/`linhas`/`total_linhas_validas`/`observacoes_visuais`) | `models.py` | Appears to violate AGENTS.md's "English identifiers" mandate | These are the wire-contract field names fixed by `05-transcription`; renaming would break 1:1 mirroring. All *other* identifiers are English. |
-| Embedded-statement question detection is not a first-class API path | `src/ui/app.py`, `09-api` | The transcribe endpoint detects questions only for `document_type="statement"` | See Open Decisions #3: the MVP re-transcribes the response files as `statement` (OCR-cache-cheap) to obtain the checklist |
+| Embedded-statement question detection is not a first-class API path | `src/ui/app.py`, `09-api` | The transcribe endpoint detects questions only for `document_type="statement"` | Resolved: the UI re-transcribes the response files as `statement` (OCR-cache-cheap) to obtain the checklist |
 | `total_linhas_validas` semantics after line edits | `models.py`, `app.py` | Dropping empty lines without recomputing the total is semantically stale (the UI cannot recompute rasura/ilegível validity) | Pass through unchanged, per `09-api` Open Decision #7 (no recompute); only essay grading consumes it, and essay is deferred |
 
 ---
@@ -319,7 +319,7 @@ Every failure surfaces as a pt-BR `ApiError`; `app.py` renders `st.error(err.mes
 
 1. **`document_type` + multi-file transcribe field names.** Chosen: `files=[("files", (name, bytes, mime)), ...]` (repeated `files` parts) + `data={"document_type": "response"|"statement"|"answer_key"}`. **Confirm the multipart field names against `09-api` (`files` list + `document_type` Form).**
 2. **Client timeout value.** `320.0` s default (API `REQUEST_TIMEOUT_SECONDS` is 300 s). **Confirm the value / whether it should be `None` (no client timeout).**
-3. **Embedded statement (`Já está na resposta`) → question detection.** The API detects questions only when `document_type="statement"`. Chosen MVP mapping: when the user marks the statement as embedded, the UI re-transcribes the response files as `document_type="statement"` (content-hash OCR cache makes the second pass cheap) to obtain the checklist, and sets `statement_document_id` to that document. **Confirm this double-transcribe, or whether the API should gain a `detect_questions` flag on `response` / a standalone detect endpoint (cross-feature change).**
+3. **Embedded statement (`Já está na resposta`) → question detection — RESOLVED.** When the user marks the statement as embedded, the UI re-transcribes the response files as `document_type="statement"` (content-hash OCR cache makes the second pass cheap) to obtain the checklist, and sets `statement_document_id` to that document. No new API endpoint.
 4. **Text-statement → questions.** A typed statement yields no OCR detection. Chosen: one `ConfirmedQuestion(label="1", statement=<typed text>, max_score=…)`; `statement_document_id=None`. **Confirm single-question mapping (vs. requiring the user to type N questions).**
 5. **Edited-transcription `total_linhas_validas`.** Chosen: pass through unchanged (no recompute), consistent with `09-api` Open Decision #7. **Confirm no client-side recompute after dropping empty lines.**
 6. **Question-statement editability.** Chosen: the checklist displays the detected `Question.texto` read-only; the user only toggles inclusion + `max_score` (no statement-text editing). **Confirm whether `statement` should be editable before submit.**

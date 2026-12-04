@@ -37,8 +37,8 @@ The app calls paid AI gateways and touches sensitive student exam data, so crede
 
 **Acceptance Criteria**:
 
-1. The system SHALL load settings via pydantic-settings from environment variables and `.env`, exposing `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, `STEM_GRADER_MODEL`, and `API_BASE_URL`.
-2. The system SHALL ship a `.env.example` whose placeholders are empty so no value is ever seeded.
+1. The system SHALL load settings via pydantic-settings from environment variables and `.env`, exposing `GATEWAY_PROVIDER`, `GATEWAY_BASE_URL`, `GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `OCR_MODEL`, `ESSAY_GRADER_MODEL`, and `STEM_GRADER_MODEL`.
+2. The system SHALL ship a `.env.example` that presets safe non-secret defaults (`GATEWAY_PROVIDER` and the three model slugs) and keeps every secret field (`GATEWAY_API_KEY`, `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`) empty so no credential is ever seeded.
 
 **Independent Test**: Load settings with only `GATEWAY_PROVIDER` set and confirm defaults populate and no secret is present.
 
