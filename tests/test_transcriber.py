@@ -121,6 +121,17 @@ def test_system_prompt_marks_crossed_out_and_illegible_text() -> None:
     assert "ilegível" in prompt
 
 
+def test_system_prompt_marks_uncertain_text_without_self_correction() -> None:
+    """TRSC-04: on any doubt (full or partial) the model marks it, never self-corrects."""
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "dúvida" in prompt
+    assert "total ou parcial" in prompt
+    assert "nunca tente adivinhar" in prompt
+    assert "completar" in prompt
+    assert "corrigir por conta própria" in prompt
+
+
 def test_system_prompt_marks_embedded_figures() -> None:
     """TRSC-10: embedded images and drawings are flagged with the figure marker."""
     prompt = SYSTEM_PROMPT.lower()
