@@ -321,6 +321,38 @@ def test_detect_questions_header_without_subitems_is_its_own_question() -> None:
     assert [question.label for question in questions] == ["1", "2"]
 
 
+def test_detect_questions_ignores_numbered_quotes_in_body() -> None:
+    """TRSC-08: numbered verses inside a ``Questão 03`` body are content, not questions."""
+    transcription = _transcription(
+        "Questão 03",
+        "Leia trechos de um manifesto lançado na Europa em 1909.",
+        "3. Tendo a literatura até aqui enaltecido a imobilidade pensativa.",
+        "4. Nós declaramos que o esplendor do mundo se enriqueceu.",
+        "7. Não há mais beleza senão na luta.",
+        "a) Que movimento esse manifesto iniciou?",
+        "b) Relacione esse manifesto com o momento político.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["3a", "3b"]
+
+
+def test_detect_questions_literal_header_with_numbered_body_is_leaf() -> None:
+    """TRSC-08: a ``Questão N`` with no sub-items and numbered quotes is one leaf."""
+    transcription = _transcription(
+        "Questão 2",
+        "3. Um verso numerado.",
+        "4. Outro verso numerado.",
+        "Questão 3",
+        "a) Item da terceira.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["2", "3a"]
+
+
 def test_match_sections_maps_subitem_labels_under_headers() -> None:
     """TRSC-09: response sub-items under a header map to the combined labels."""
     transcription = _transcription(
