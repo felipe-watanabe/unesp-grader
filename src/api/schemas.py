@@ -42,6 +42,7 @@ class ConfirmedQuestion(BaseModel):
     label: str
     statement: str
     max_score: float
+    enunciado: str = ""
 
     @model_validator(mode="after")
     def _validate_max_score(self) -> Self:

@@ -225,7 +225,8 @@ async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationRe
             raise HTTPException(status_code=404, detail="Documento não encontrado.")
 
     questions = [
-        Question(label=question.label, texto=question.statement) for question in payload.questions
+        Question(label=question.label, texto=question.statement, enunciado=question.enunciado)
+        for question in payload.questions
     ]
     response_sections = match_sections(payload.response_transcription, questions)
     answer_key_sections = (
@@ -241,6 +242,7 @@ async def evaluate(payload: EvaluationRequest, request: Request) -> EvaluationRe
             response_section=response_sections.get(question.label, ""),
             answer_key_section=answer_key_sections.get(question.label),
             max_score=question.max_score,
+            enunciado=question.enunciado,
         )
         for question in payload.questions
     ]
@@ -365,6 +367,7 @@ async def export_record(
             response_section=record.response_section,
             answer_key_section=record.answer_key_section,
             max_score=results_by_label[record.label].max_score,
+            enunciado=record.enunciado,
         )
         for record in session.questions
     ]
