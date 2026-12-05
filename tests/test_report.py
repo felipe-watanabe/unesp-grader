@@ -536,6 +536,18 @@ def test_safe_pdf_text_returns_empty_string_for_empty_input() -> None:
     assert _safe_pdf_text("") == ""
 
 
+def test_safe_pdf_text_maps_smart_punctuation_to_ascii() -> None:
+    """EXPT-02: curly quotes, dashes, and ellipses map to ASCII, not the safe glyph."""
+    text = "\u201ccitação\u201d \u2014 \u2018aspas\u2019 \u2026 fim"
+
+    assert _safe_pdf_text(text) == "\"citação\" - 'aspas' ... fim"
+
+
+def test_safe_pdf_text_still_replaces_unrepresentable_symbols() -> None:
+    """EXPT-02: emoji, CJK, and math symbols still degrade to the safe glyph."""
+    assert _safe_pdf_text("\u201c\u201d\U0001fac0") == '""?'
+
+
 def _extract_pdf_text(pdf_bytes: bytes) -> str:
     with fitz.open(stream=pdf_bytes, filetype="pdf") as document:
         return "\n".join(page.get_text() for page in document)

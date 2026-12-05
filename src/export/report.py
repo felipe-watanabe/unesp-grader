@@ -64,6 +64,23 @@ KEY_SOURCE_LABELS: dict[KeySource, str] = {
 
 SAFE_GLYPH = "?"
 
+# Common typographic punctuation folded to its ASCII/Latin-1 equivalent so the
+# core-font PDF shows ordinary punctuation instead of ``?``.
+_SMART_PUNCTUATION = {
+    "\u2018": "'",  # ‘ left single quotation mark
+    "\u2019": "'",  # ’ right single quotation mark
+    "\u201a": "'",  # ‚ single low-9 quotation mark
+    "\u201b": "'",  # ‛ single high-reversed-9 quotation mark
+    "\u201c": '"',  # “ left double quotation mark
+    "\u201d": '"',  # ” right double quotation mark
+    "\u201e": '"',  # „ double low-9 quotation mark
+    "\u201f": '"',  # ‟ double high-reversed-9 quotation mark
+    "\u2013": "-",  # – en dash
+    "\u2014": "-",  # — em dash
+    "\u2015": "-",  # ― horizontal bar
+    "\u2026": "...",  # … horizontal ellipsis
+}
+
 
 class ReportExportError(Exception):
     """Raised when a report cannot be built from the available data."""
@@ -189,13 +206,19 @@ def _escape_markdown(text: str) -> str:
 
 
 def _safe_pdf_text(text: str) -> str:
-    """Replace characters outside Latin-1 with the safe glyph.
+    """Map common Unicode punctuation to ASCII and degrade the rest to the safe glyph.
 
-    The core PDF font only covers Latin-1, so arbitrary transcription Unicode
-    (emoji, CJK, math symbols) degrades to ``SAFE_GLYPH`` instead of raising.
+    The core PDF font only covers Latin-1. Curly quotes, dashes, and ellipses are
+    folded to their ASCII equivalents so the PDF shows ordinary punctuation instead
+    of ``?``; genuinely unrepresentable characters (emoji, CJK, math symbols) still
+    fall back to ``SAFE_GLYPH``.
     """
     safe_chars: list[str] = []
     for char in text:
+        mapped = _SMART_PUNCTUATION.get(char)
+        if mapped is not None:
+            safe_chars.append(mapped)
+            continue
         try:
             char.encode("latin-1")
         except UnicodeEncodeError:
