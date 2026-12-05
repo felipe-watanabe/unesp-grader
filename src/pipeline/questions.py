@@ -83,10 +83,11 @@ def parse_question_header(texto: str) -> str | None:
 def _match_enumeration(texto: str) -> tuple[str, str] | None:
     """Classify a leading enumeration as ``(kind, label)``.
 
-    ``kind`` is ``"boundary"`` (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``), ``"header"``
-    (a top-level question: ``Questão N``/``Resolução N`` or ``N.``/``N)``),
-    ``"alphanum"`` (``1a``), ``"alpha"`` (``a``), or ``"roman"`` (``I``). Returns
-    ``None`` for a line that does not begin with a recognized enumeration.
+    ``kind`` is ``"boundary"`` (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``),
+    ``"question"`` (a literal ``Questão N``/``Resolução N`` header), ``"numeric"``
+    (a bare ``N.``/``N)``), ``"alphanum"`` (``1a``), ``"alpha"`` (``a``), or
+    ``"roman"`` (``I``). Returns ``None`` for a line that does not begin with a
+    recognized enumeration.
     """
     candidate = texto.lstrip()
 
@@ -95,18 +96,18 @@ def _match_enumeration(texto: str) -> tuple[str, str] | None:
 
     header = parse_question_header(candidate)
     if header is not None:
-        return ("header", header)
+        return ("question", header)
 
     for kind, pattern in (
         ("alphanum", _ENUMERATION_PATTERNS[0]),
-        ("header", _ENUMERATION_PATTERNS[1]),
+        ("numeric", _ENUMERATION_PATTERNS[1]),
         ("alpha", _ENUMERATION_PATTERNS[2]),
         ("roman", _ENUMERATION_PATTERNS[3]),
     ):
         match = pattern.match(candidate)
         if match is not None:
             label = match.group(0).rstrip(".)")
-            if kind == "header":
+            if kind == "numeric":
                 label = _normalize_number(label)
             return (kind, label)
 
@@ -121,12 +122,14 @@ def _split_sections(
 ) -> list[tuple[str, str]]:
     """Split enumerated lines into ``(label, text)`` sections, resolving hierarchy.
 
-    A top-level header (``Questão N``/``Resolução N`` or ``N.``/``N)``) followed by
-    bare alphabetic items (``a``, ``b``, …) becomes their parent: the items are
-    labeled ``Na``, ``Nb``, … and the header line plus its preamble is dropped
-    (shared context already carried by the statement images). A header not followed
-    by items is its own section. Alphanumeric (``1a``) and roman (``I.``) labels are
-    self-contained.
+    A literal header (``Questão N``/``Resolução N``) followed by alphabetic items
+    (``a``, ``b``, …) becomes their parent: the items are labeled ``Na``, ``Nb``, …
+    and the header line, its preamble, and any numbered/roman content in the body
+    are dropped (shared context already carried by the statement images). A literal
+    header not followed by items is its own section. A bare numeric header
+    (``N.``/``N)``) also parents its alphabetic items, but a following header ends
+    it as a leaf. Alphanumeric (``1a``) and roman (``I.``) labels are self-contained
+    outside a literal header's body.
 
     An answer boundary (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``) separates the printed
     question from the student's answer. When ``stop_at_boundary`` is set, the split
@@ -137,6 +140,7 @@ def _split_sections(
     sections: list[tuple[str, str]] = []
     prefix: str | None = None
     pending_header: str | None = None
+    pending_is_literal: bool = False
     header_lines: list[str] = []
     current_label: str | None = None
     current_lines: list[str] = []
@@ -150,10 +154,11 @@ def _split_sections(
             current_lines = []
 
     def flush_header_as_leaf() -> None:
-        nonlocal pending_header, header_lines
+        nonlocal pending_header, pending_is_literal, header_lines
         if pending_header is not None:
             sections.append((pending_header, "\n".join(header_lines)))
             pending_header = None
+            pending_is_literal = False
             header_lines = []
 
     for line in lines:
@@ -176,16 +181,40 @@ def _split_sections(
                 break
             continue
 
-        if kind == "header":
+        if kind == "question":
             flush_item()
             flush_header_as_leaf()
             pending_header = label
+            pending_is_literal = True
+            header_lines = [text]
+            prefix = None
+            continue
+
+        if kind == "numeric":
+            if pending_is_literal:
+                # A bare number inside a literal question's body is quoted content.
+                header_lines.append(text)
+                continue
+            flush_item()
+            flush_header_as_leaf()
+            pending_header = label
+            pending_is_literal = False
             header_lines = [text]
             prefix = None
             continue
 
         # Leaf item: alphabetic, alphanumeric, or roman.
-        if pending_header is not None:
+        if pending_is_literal:
+            if kind == "alpha":
+                prefix = pending_header
+                pending_header = None
+                pending_is_literal = False
+                header_lines = []
+            else:
+                # Alphanumeric/roman inside a literal question's body is content.
+                header_lines.append(text)
+                continue
+        elif pending_header is not None:
             if kind == "alpha":
                 prefix = pending_header
                 pending_header = None
