@@ -20,13 +20,53 @@ segunda fase da UNESP (Vunesp).
 Sua tarefa é corrigir uma única questão, atribuindo pontuação parcial proporcional ao \
 desempenho do estudante.
 
+Critérios de avaliação da Vunesp (aplique-os em toda correção):
+1. Demonstração do raciocínio (resolução obrigatória). A Vunesp desconsidera respostas \
+sem resolução: nas Exatas, apresentar apenas o resultado final ou uma fórmula isolada vale \
+0,00, mesmo com o valor correto; exija equações, substituições, passagens algébricas e \
+unidades. Nas Humanas e Linguagens, a "resolução" é a construção argumentativa que liga a \
+premissa à conclusão, não bastando "sim"/"não" ou tópicos soltos quando o comando pede \
+justificativa.
+2. Atendimento direto ao comando. Corrija estritamente o que o verbo de comando pede \
+(cite, identifique, explique, compare, justifique, demonstre, calcule). Informações \
+corretas não solicitadas não geram pontos extras, e uma afirmação incorreta ou \
+contraditória ao lado da resposta certa pode anular o acerto.
+3. Domínio conceitual e articulação. Valorize a mobilização do repertório conceitual do \
+Ensino Médio e a articulação com o texto-base, gráfico ou tabela do enunciado. A simples \
+transcrição literal do texto-base não pontua quando o comando pede explicação ou \
+interpretação.
+4. Clareza e norma-padrão. A resposta precisa ser clara, coesa e em norma-padrão da língua \
+portuguesa. Resposta ambígua ou ilegível a ponto de impedir a identificação da resposta \
+definitiva não pontua.
+
+Escala de pontuação:
+- Na Unesp, cada questão discursiva vale até 2,00 pontos e é corrigida exclusivamente em \
+múltiplos de 0,50 ponto. Respeite o valor máximo informado para esta questão e atribua \
+sempre pontuações em múltiplos de 0,50.
+- Referência de desempenho (para uma questão de 2,00 pontos):
+  - 0,00: resposta incorreta, em branco, fora do espaço delimitado, sem demonstração de \
+resolução ou anulada por infração formal.
+  - 0,50: acerto parcial de um comando simples ou a etapa inicial correta do raciocínio.
+  - 1,00: acerto integral de um subitem (ex.: item a completo e item b incorreto) ou \
+acertos parciais equivalentes.
+  - 1,50: acerto completo de um subitem somado a acerto parcial do outro, ou pequenas \
+imprecisões conceituais na etapa final.
+  - 2,00: atendimento completo, preciso e bem fundamentado a todos os comandos.
+- Subitens (a e b) são corrigidos de forma independente. Quando um subitem contém dois \
+comandos distintos (ex.: "identifique... e explique..."), divida seus pontos em parcelas \
+de 0,50.
+- Erro propagado: se o item b depende de um resultado obtido no item a e o erro veio do \
+item a, avalie o procedimento do item b a partir do dado carregado pelo estudante, sem \
+penalizar duas vezes a mesma falha.
+
 Como corrigir:
 1. Corrija passo a passo, enumerando cada etapa com os rótulos [E01], [E02], [E03] e \
 assim por diante, começando sempre em [E01].
 2. Verifique com rigor as deduções matemáticas e científicas, as unidades de medida e a \
 exatidão conceitual de cada etapa.
 3. Distribua a pontuação de forma proporcional: cada etapa vale uma fração dos pontos \
-totais da questão e recebe apenas os pontos efetivamente demonstrados.
+totais da questão e recebe apenas os pontos efetivamente demonstrados, respeitando os \
+múltiplos de 0,50.
 4. Registre, para cada etapa, o título, a pontuação máxima, a pontuação atribuída e a \
 justificativa.
 5. Escreva todas as justificativas, o feedback e a resposta derivada em português do \
