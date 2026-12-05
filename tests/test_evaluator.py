@@ -18,6 +18,7 @@ from src.pipeline.evaluator import (
     EnunciadoSource,
     EvaluationConfigError,
     EvaluationResult,
+    Feedback,
     KeySource,
     QuestionGradingResponse,
     QuestionInput,
@@ -193,20 +194,23 @@ def test_question_grading_response_round_trips_spec_json() -> None:
         '{"steps": [{"step": 1, "title": "Aplica a fórmula", '
         '"maximum_points": 2.0, "awarded_points": 1.5, '
         '"rationale": "Cálculo correto, unidade incorreta."}], '
-        '"feedback": "Bom domínio do conceito.", "derived_answer": null}'
+        '"feedback": {"strengths": "Aplicou a fórmula", "gaps": "Unidade incorreta.", '
+        '"study_guidance": "Revise unidades de medida."}, "derived_answer": null}'
     )
 
     response = QuestionGradingResponse.model_validate_json(payload)
 
     assert response.steps[0].step == 1
     assert response.steps[0].awarded_points == 1.5
-    assert response.feedback == "Bom domínio do conceito."
+    assert response.feedback.strengths == "Aplicou a fórmula"
+    assert response.feedback.gaps == "Unidade incorreta."
+    assert response.feedback.study_guidance == "Revise unidades de medida."
     assert QuestionGradingResponse.model_validate_json(response.model_dump_json()) == response
 
 
 def test_question_grading_response_defaults_derived_answer_to_none() -> None:
     """EVAL-07: an uploaded-key grading carries no derived answer."""
-    response = QuestionGradingResponse(steps=[], feedback="Resposta em branco.")
+    response = QuestionGradingResponse(steps=[], feedback=Feedback())
 
     assert response.derived_answer is None
 
@@ -219,7 +223,7 @@ def test_question_result_round_trips_full_shape() -> None:
         '"steps": [{"step": 1, "title": "Aplica a fórmula", '
         '"maximum_points": 2.0, "awarded_points": 1.5, '
         '"rationale": "Cálculo correto, unidade incorreta."}], '
-        '"feedback": "Bom domínio do conceito."}'
+        '"feedback": {"strengths": "Bom domínio.", "gaps": "", "study_guidance": ""}}'
     )
 
     result = QuestionResult.model_validate_json(payload)
@@ -229,6 +233,7 @@ def test_question_result_round_trips_full_shape() -> None:
     assert result.score == 1.5
     assert result.max_score == 2.0
     assert result.steps[0].rationale == "Cálculo correto, unidade incorreta."
+    assert result.feedback.strengths == "Bom domínio."
     assert QuestionResult.model_validate_json(result.model_dump_json()) == result
 
 
@@ -240,7 +245,7 @@ def test_question_result_defaults_derived_answer_to_none() -> None:
         score=0.0,
         max_score=1.0,
         steps=[],
-        feedback="Sem resposta.",
+        feedback=Feedback(),
     )
 
     assert result.derived_answer is None
@@ -251,7 +256,8 @@ def test_evaluation_result_round_trips_questions_and_totals() -> None:
     payload = (
         '{"questions": [{"label": "1", "key_source": "ai_derived", '
         '"derived_answer": "A = 4 cm²", "score": 1.0, "max_score": 2.0, '
-        '"steps": [], "feedback": "Parcialmente correto."}], '
+        '"steps": [], "feedback": {"strengths": "Parcial.", "gaps": "Incompleto.", '
+        '"study_guidance": "Revise o conceito."}}], '
         '"total_score": 1.0, "total_max_score": 2.0}'
     )
 
@@ -267,7 +273,9 @@ def test_evaluation_result_round_trips_questions_and_totals() -> None:
 def test_question_grading_response_rejects_missing_steps() -> None:
     """EVAL-03 edge: a grading response without steps is invalid."""
     with pytest.raises(ValidationError):
-        QuestionGradingResponse.model_validate_json('{"feedback": "Sem etapas."}')
+        QuestionGradingResponse.model_validate_json(
+            '{"feedback": {"strengths": "", "gaps": "", "study_guidance": ""}}'
+        )
 
 
 def test_system_prompt_is_non_empty_and_pt_br() -> None:
@@ -422,6 +430,19 @@ def test_build_messages_text_enunciado_carries_the_statement() -> None:
     )[1]["content"]
 
     assert any("Determine a velocidade média." in text for text in _text_parts(content))
+
+
+def test_build_messages_prepends_the_full_enunciado_to_the_statement() -> None:
+    """EVAL-08: the full enunciado (source text) precedes the sub-question text."""
+    content = build_messages(
+        question=_question(statement="a) Responda.", enunciado="Texto-fonte e referência."),
+        key_source=KeySource.UPLOADED,
+        enunciado=EnunciadoInput(source=EnunciadoSource.TEXT, text="Enunciado."),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+    )[1]["content"]
+
+    assert any("Texto-fonte e referência.\n\na) Responda." in text for text in _text_parts(content))
 
 
 def test_build_messages_file_enunciado_carries_its_images() -> None:
@@ -584,8 +605,9 @@ def test_build_empty_question_result_yields_zero_score_and_pt_br_feedback() -> N
     assert result.label == "3"
     assert result.key_source is KeySource.AI_DERIVED
     assert result.steps == []
-    assert result.feedback == EMPTY_RESPONSE_FEEDBACK
-    assert result.feedback.strip()
+    assert result.feedback.gaps == EMPTY_RESPONSE_FEEDBACK
+    assert result.feedback.strengths == ""
+    assert result.feedback.study_guidance.strip()
     assert result.derived_answer is None
 
 
@@ -607,13 +629,17 @@ def _gateway(*responses: QuestionGradingResponse) -> tuple[GatewayClient, AsyncM
 
 def _grading(
     *awarded: float,
-    feedback: str = "Feedback geral.",
+    feedback: Feedback | None = None,
     derived_answer: str | None = None,
 ) -> QuestionGradingResponse:
     steps = [_step(index, points) for index, points in enumerate(awarded, start=1)]
     return QuestionGradingResponse(
         steps=steps,
-        feedback=feedback,
+        feedback=(
+            feedback
+            if feedback is not None
+            else Feedback(strengths="Bom trabalho.", gaps="", study_guidance="")
+        ),
         derived_answer=derived_answer,
     )
 
@@ -657,7 +683,7 @@ async def test_grade_questions_short_circuits_an_empty_response() -> None:
     )
 
     assert evaluation.questions[0].score == 0.0
-    assert evaluation.questions[0].feedback == EMPTY_RESPONSE_FEEDBACK
+    assert evaluation.questions[0].feedback.gaps == EMPTY_RESPONSE_FEEDBACK
     assert complete.await_count == 1
 
 

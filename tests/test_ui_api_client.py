@@ -409,7 +409,7 @@ def _question_result(
                 "rationale": "Justificativa.",
             }
         ],
-        "feedback": "Feedback.",
+        "feedback": {"strengths": "Feedback.", "gaps": "", "study_guidance": ""},
     }
 
 
@@ -509,8 +509,8 @@ def test_evaluate_serializes_two_confirmed_questions_in_order() -> None:
 
     body = json.loads(seen[0].read())
     assert body["questions"] == [
-        {"label": "1", "statement": "Primeira.", "max_score": 2.0},
-        {"label": "2", "statement": "Segunda.", "max_score": 3.0},
+        {"label": "1", "statement": "Primeira.", "max_score": 2.0, "enunciado": ""},
+        {"label": "2", "statement": "Segunda.", "max_score": 3.0, "enunciado": ""},
     ]
     client.close()
 

@@ -9,17 +9,23 @@ from src.export import report
 from src.export.report import (
     HEADING_DERIVED_ANSWER,
     HEADING_FEEDBACK,
+    HEADING_FULL_STATEMENT,
+    HEADING_GAPS,
     HEADING_KEY_SOURCE,
     HEADING_RESPONSE,
     HEADING_SCORE,
     HEADING_STATEMENT,
     HEADING_STEPS,
+    HEADING_STRENGTHS,
+    HEADING_STUDY_GUIDANCE,
+    HEADING_SUBQUESTION,
     HEADING_TOTALS,
     KEY_SOURCE_LABELS,
     LGPD_NOTE,
     REPORT_TITLE,
     SAFE_GLYPH,
     SECTION_HEADINGS,
+    QuestionGroup,
     QuestionSection,
     ReportContent,
     ReportExportError,
@@ -30,6 +36,7 @@ from src.export.report import (
 )
 from src.pipeline.evaluator import (
     EvaluationResult,
+    Feedback,
     KeySource,
     QuestionInput,
     QuestionResult,
@@ -63,7 +70,7 @@ def test_report_title_is_non_empty_pt_br() -> None:
 
 def test_section_headings_are_non_empty_pt_br() -> None:
     """EXPT-01: every section heading is a non-empty pt-BR string."""
-    assert len(SECTION_HEADINGS) == 6
+    assert len(SECTION_HEADINGS) == 11
     for heading in SECTION_HEADINGS:
         assert isinstance(heading, str)
         assert heading.strip()
@@ -107,6 +114,7 @@ def _make_question_input(
     response_section: str,
     max_score: float = 10.0,
     answer_key_section: str | None = "Gabarito",
+    enunciado: str = "",
 ) -> QuestionInput:
     return QuestionInput(
         label=label,
@@ -114,6 +122,7 @@ def _make_question_input(
         response_section=response_section,
         answer_key_section=answer_key_section,
         max_score=max_score,
+        enunciado=enunciado,
     )
 
 
@@ -125,7 +134,7 @@ def _make_question_result(
     key_source: KeySource = KeySource.UPLOADED,
     derived_answer: str | None = None,
     steps: list[StepFeedback] | None = None,
-    feedback: str = "Bom trabalho.",
+    feedback: Feedback | None = None,
 ) -> QuestionResult:
     return QuestionResult(
         label=label,
@@ -134,7 +143,7 @@ def _make_question_result(
         score=score,
         max_score=max_score,
         steps=steps if steps is not None else [_make_step()],
-        feedback=feedback,
+        feedback=feedback if feedback is not None else Feedback(strengths="Bom trabalho."),
     )
 
 
@@ -155,19 +164,47 @@ def test_build_two_questions_yields_two_matched_sections() -> None:
 
     assert len(content.sections) == 2
     first, second = content.sections
-    assert isinstance(first, QuestionSection)
+    assert isinstance(first, QuestionGroup)
     assert first.label == "1"
-    assert first.statement == "Enunciado 1"
-    assert first.response == "Resposta 1"
-    assert first.score == 6.0
-    assert first.max_score == 10.0
-    assert first.key_source == KeySource.UPLOADED
-    assert first.steps == [step]
-    assert first.feedback == "Bom trabalho."
+    assert first.enunciado == ""
+    assert len(first.sections) == 1
+    section = first.sections[0]
+    assert isinstance(section, QuestionSection)
+    assert section.label == "1"
+    assert section.statement == "Enunciado 1"
+    assert section.response == "Resposta 1"
+    assert section.score == 6.0
+    assert section.max_score == 10.0
+    assert section.key_source == KeySource.UPLOADED
+    assert section.steps == [step]
+    assert section.feedback == Feedback(strengths="Bom trabalho.")
     assert second.label == "2"
-    assert second.statement == "Enunciado 2"
-    assert second.response == "Resposta 2"
-    assert second.score == 4.0
+    assert second.sections[0].statement == "Enunciado 2"
+    assert second.sections[0].response == "Resposta 2"
+    assert second.sections[0].score == 4.0
+
+
+def test_build_groups_subquestions_under_parent_with_enunciado() -> None:
+    """EXPT-01: sub-questions sharing a parent are grouped with its enunciado once."""
+    questions = [
+        _make_question_input(
+            "1a", "a) Como um mito se relaciona?", "Resposta a", enunciado="Texto-fonte."
+        ),
+        _make_question_input("1b", "b) Explique a frase.", "Resposta b", enunciado="Texto-fonte."),
+    ]
+    result = EvaluationResult(
+        questions=[_make_question_result("1a"), _make_question_result("1b")],
+        total_score=12.0,
+        total_max_score=20.0,
+    )
+
+    content = build_report_content(questions=questions, result=result)
+
+    assert len(content.sections) == 1
+    group = content.sections[0]
+    assert group.label == "1"
+    assert group.enunciado == "Texto-fonte."
+    assert [section.label for section in group.sections] == ["1a", "1b"]
 
 
 def test_build_without_result_raises_pt_br_error() -> None:
@@ -197,7 +234,7 @@ def test_build_ai_derived_carries_derived_answer() -> None:
         total_max_score=10.0,
     )
 
-    section = build_report_content(questions=questions, result=result).sections[0]
+    section = build_report_content(questions=questions, result=result).sections[0].sections[0]
 
     assert section.key_source == KeySource.AI_DERIVED
     assert section.derived_answer == "Resposta correta derivada."
@@ -212,7 +249,7 @@ def test_build_uploaded_key_has_no_derived_answer() -> None:
         total_max_score=10.0,
     )
 
-    section = build_report_content(questions=questions, result=result).sections[0]
+    section = build_report_content(questions=questions, result=result).sections[0].sections[0]
 
     assert section.derived_answer is None
 
@@ -254,7 +291,7 @@ def _make_section(
     key_source: KeySource = KeySource.UPLOADED,
     derived_answer: str | None = None,
     steps: list[StepFeedback] | None = None,
-    feedback: str = "Bom trabalho, continue assim",
+    feedback: Feedback | None = None,
 ) -> QuestionSection:
     return QuestionSection(
         label=label,
@@ -265,12 +302,31 @@ def _make_section(
         key_source=key_source,
         derived_answer=derived_answer,
         steps=steps if steps is not None else [_make_step()],
-        feedback=feedback,
+        feedback=feedback
+        if feedback is not None
+        else Feedback(
+            strengths="Você acertou a fórmula.",
+            gaps="Faltou a unidade de medida.",
+            study_guidance="Revise unidades de medida.",
+        ),
+    )
+
+
+def _make_group(
+    label: str = "1",
+    *,
+    enunciado: str = "",
+    sections: list[QuestionSection] | None = None,
+) -> QuestionGroup:
+    return QuestionGroup(
+        label=label,
+        enunciado=enunciado,
+        sections=sections if sections is not None else [_make_section(label=label)],
     )
 
 
 def _make_content(
-    sections: list[QuestionSection] | None = None,
+    sections: list[QuestionGroup] | None = None,
     *,
     total_score: float = 9.0,
     total_max_score: float = 20.0,
@@ -278,7 +334,7 @@ def _make_content(
     return ReportContent(
         title=REPORT_TITLE,
         lgpd_note=LGPD_NOTE,
-        sections=sections if sections is not None else [_make_section()],
+        sections=sections if sections is not None else [_make_group()],
         total_score=total_score,
         total_max_score=total_max_score,
     )
@@ -304,7 +360,7 @@ def test_render_markdown_header_has_title_and_lgpd_before_sections() -> None:
 
 def test_render_markdown_renders_one_section_per_question_by_label() -> None:
     """EXPT-01: each question section is introduced by its label."""
-    content = _make_content([_make_section("1"), _make_section("2")])
+    content = _make_content([_make_group("1"), _make_group("2")])
 
     markdown = render_markdown(content)
 
@@ -320,7 +376,7 @@ def test_render_markdown_renders_statement_and_response() -> None:
         response="A área é 12 cm²",
     )
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert "Qual é a área do triângulo?" in markdown
     assert "A área é 12 cm²" in markdown
@@ -330,7 +386,7 @@ def test_render_markdown_renders_score_and_max_score() -> None:
     """EXPT-01: the per-question score shows awarded over maximum points."""
     section = _make_section(score=6.0, max_score=10.0)
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert f"**{HEADING_SCORE}:** 6,0 / 10,0" in markdown
 
@@ -345,7 +401,7 @@ def test_render_markdown_renders_each_step_with_partial_credit() -> None:
     )
     section = _make_section(steps=[step])
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert "Cálculo da área" in markdown
     assert "2,0 / 5,0" in markdown
@@ -354,11 +410,53 @@ def test_render_markdown_renders_each_step_with_partial_credit() -> None:
 
 def test_render_markdown_renders_feedback() -> None:
     """EXPT-01: the section renders the feedback text."""
-    section = _make_section(feedback="Reveja as unidades de medida")
+    section = _make_section(feedback=Feedback(gaps="Reveja as unidades de medida"))
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert "Reveja as unidades de medida" in markdown
+
+
+def test_render_markdown_renders_three_part_feedback() -> None:
+    """EXPT-01: the three didactic feedback parts render under labeled headings."""
+    section = _make_section(
+        feedback=Feedback(
+            strengths="Você citou corretamente o trecho",
+            gaps="Faltou explicar por quê",
+            study_guidance="Revise suserania e vassalagem",
+        )
+    )
+
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
+
+    assert f"**{HEADING_STRENGTHS}:**" in markdown
+    assert "Você citou corretamente o trecho" in markdown
+    assert f"**{HEADING_GAPS}:**" in markdown
+    assert "Faltou explicar por quê" in markdown
+    assert f"**{HEADING_STUDY_GUIDANCE}:**" in markdown
+    assert "Revise suserania e vassalagem" in markdown
+
+
+def test_render_markdown_shows_enunciado_before_subquestions() -> None:
+    """EXPT-01: the full enunciado appears once above the sub-question sections."""
+    section_a = _make_section(label="1a", statement="a) Item a.")
+    section_b = _make_section(label="1b", statement="b) Item b.")
+    group = _make_group(
+        "1", enunciado="Texto fonte e referência bibliográfica", sections=[section_a, section_b]
+    )
+
+    markdown = render_markdown(_make_content([group]))
+
+    assert "## Questão 1" in markdown
+    assert f"**{HEADING_FULL_STATEMENT}:**" in markdown
+    assert "Texto fonte e referência bibliográfica" in markdown
+    assert f"### {HEADING_SUBQUESTION} 1a" in markdown
+    assert f"### {HEADING_SUBQUESTION} 1b" in markdown
+    assert (
+        markdown.index("## Questão 1")
+        < markdown.index("Texto fonte e referência bibliográfica")
+        < markdown.index(f"### {HEADING_SUBQUESTION} 1a")
+    )
 
 
 def test_render_markdown_ai_derived_section_has_answer_and_flag() -> None:
@@ -368,7 +466,7 @@ def test_render_markdown_ai_derived_section_has_answer_and_flag() -> None:
         derived_answer="A resposta correta é 42",
     )
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert HEADING_DERIVED_ANSWER in markdown
     assert "A resposta correta é 42" in markdown
@@ -391,7 +489,7 @@ def test_render_markdown_escapes_markdown_syntax_in_user_text() -> None:
         response="**forte**",
     )
 
-    markdown = render_markdown(_make_content([section]))
+    markdown = render_markdown(_make_content([_make_group(sections=[section])]))
 
     assert "\\# Título" in markdown
     assert "\\*ênfase\\*" in markdown
@@ -458,7 +556,7 @@ def test_render_pdf_returns_in_memory_pdf_bytes() -> None:
 
 def test_render_pdf_is_deterministic() -> None:
     """EXPT-02: two renders are byte-identical and the creation date is pinned."""
-    content = _make_content([_make_section("1"), _make_section("2")])
+    content = _make_content([_make_group("1"), _make_group("2")])
 
     first = render_pdf(content)
     assert first == render_pdf(content)
@@ -481,6 +579,9 @@ def test_render_pdf_header_has_title_lgpd_note_and_headings() -> None:
         HEADING_KEY_SOURCE,
         HEADING_STEPS,
         HEADING_FEEDBACK,
+        HEADING_STRENGTHS,
+        HEADING_GAPS,
+        HEADING_STUDY_GUIDANCE,
     ):
         assert heading in text
 
@@ -495,7 +596,9 @@ def test_render_pdf_renders_score_and_step_rationale() -> None:
     )
     section = _make_section(score=6.0, max_score=10.0, steps=[step])
 
-    text = _normalize_whitespace(_extract_pdf_text(render_pdf(_make_content([section]))))
+    text = _normalize_whitespace(
+        _extract_pdf_text(render_pdf(_make_content([_make_group(sections=[section])])))
+    )
 
     assert f"{HEADING_SCORE}: 6,0 / 10,0" in text
     assert "Cálculo da área - 2,0 / 5,0" in text
@@ -509,7 +612,9 @@ def test_render_pdf_renders_statement_and_response() -> None:
         response="A área é 12 cm²",
     )
 
-    text = _normalize_whitespace(_extract_pdf_text(render_pdf(_make_content([section]))))
+    text = _normalize_whitespace(
+        _extract_pdf_text(render_pdf(_make_content([_make_group(sections=[section])])))
+    )
 
     assert "Qual é a área do triângulo?" in text
     assert "A área é 12 cm²" in text
@@ -522,7 +627,7 @@ def test_render_pdf_replaces_non_latin1_characters_without_raising() -> None:
         response="Resposta 🫀",
     )
 
-    pdf_bytes = render_pdf(_make_content([section]))
+    pdf_bytes = render_pdf(_make_content([_make_group(sections=[section])]))
     text = _normalize_whitespace(_extract_pdf_text(pdf_bytes))
 
     assert "🫀" not in text

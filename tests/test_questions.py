@@ -292,6 +292,35 @@ def test_detect_questions_labels_subitems_with_header() -> None:
     ]
 
 
+def test_detect_questions_captures_source_text_as_enunciado() -> None:
+    """TRSC-08: source text and reference before the sub-items become the enunciado."""
+    transcription = _transcription(
+        "QUESTÃO 01",
+        "Analise a imagem e leia o excerto.",
+        "(Mary Beard. SPQR: uma história da Roma Antiga, 2015.)",
+        "a) Como um mito se relaciona ao estudo da história?",
+        "b) Explique a frase citada.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1a", "1b"]
+    assert questions[0].enunciado == (
+        "Analise a imagem e leia o excerto.\n(Mary Beard. SPQR: uma história da Roma Antiga, 2015.)"
+    )
+    assert questions[1].enunciado == questions[0].enunciado
+
+
+def test_detect_questions_no_source_has_empty_enunciado() -> None:
+    """TRSC-08: a header followed directly by items has no source enunciado."""
+    transcription = _transcription("Questão 1", "a) Item a.", "b) Item b.")
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1a", "1b"]
+    assert all(question.enunciado == "" for question in questions)
+
+
 def test_detect_questions_labels_subitems_with_numeric_header() -> None:
     """TRSC-08: a numeric header followed by alphabetic items combines into 1a, 1b."""
     transcription = _transcription(

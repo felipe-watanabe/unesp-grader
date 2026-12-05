@@ -18,7 +18,7 @@ from src.db import repository as repository_module
 from src.db.repository import open_repository
 from src.db.storage import save_document_file
 from src.gateway.client import GatewayClient
-from src.pipeline.evaluator import QuestionGradingResponse, StepFeedback
+from src.pipeline.evaluator import Feedback, QuestionGradingResponse, StepFeedback
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 pytestmark = pytest.mark.integration
@@ -52,7 +52,7 @@ class FakeGradeClient:
                     rationale="Etapa parcialmente correta.",
                 )
             ],
-            feedback="Bom trabalho.",
+            feedback=Feedback(gaps="Bom trabalho."),
             derived_answer=self.derived_answer,
         )
 

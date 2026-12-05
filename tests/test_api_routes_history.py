@@ -18,7 +18,7 @@ from src.db import repository as repository_module
 from src.db.repository import open_repository
 from src.db.storage import save_document_file
 from src.gateway.client import GatewayClient
-from src.pipeline.evaluator import KeySource, QuestionResult, StepFeedback
+from src.pipeline.evaluator import Feedback, KeySource, QuestionResult, StepFeedback
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
@@ -76,7 +76,7 @@ def _question_result() -> QuestionResult:
                 rationale="Etapa correta.",
             )
         ],
-        feedback="Excelente.",
+        feedback=Feedback(gaps="Excelente."),
     )
 
 

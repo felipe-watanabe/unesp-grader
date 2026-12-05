@@ -21,6 +21,7 @@ from src.api.schemas import (
 )
 from src.pipeline.evaluator import (
     EvaluationResult,
+    Feedback,
     KeySource,
     QuestionResult,
     StepFeedback,
@@ -172,7 +173,7 @@ def _question_result(label: str = "1") -> QuestionResult:
                 rationale="Dedução correta com imprecisão final.",
             )
         ],
-        feedback="Bom trabalho.",
+        feedback=Feedback(gaps="Bom trabalho."),
     )
 
 

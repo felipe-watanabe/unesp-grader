@@ -26,7 +26,7 @@ from src.db.repository import (
     open_repository,
 )
 from src.db.storage import StoredFile
-from src.pipeline.evaluator import KeySource, QuestionResult, StepFeedback
+from src.pipeline.evaluator import Feedback, KeySource, QuestionResult, StepFeedback
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
@@ -143,6 +143,68 @@ async def test_newer_schema_version_is_rejected(tmp_path: Path) -> None:
 
     with pytest.raises(SchemaVersionError):
         await Repository(db_path).connect()
+
+
+async def test_migrate_v1_to_v2_preserves_data(tmp_path: Path) -> None:
+    """PERS-08: a v1 database is migrated to v2, backfilling feedback and enunciado."""
+    db_path = tmp_path / "db.sqlite"
+    async with aiosqlite.connect(db_path) as conn:
+        await conn.executescript(
+            """
+            CREATE TABLE questions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                position INTEGER NOT NULL,
+                label TEXT NOT NULL,
+                text TEXT NOT NULL,
+                response_section TEXT NOT NULL,
+                answer_key_section TEXT
+            );
+            CREATE TABLE question_results (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL,
+                question_id INTEGER NOT NULL,
+                key_source TEXT NOT NULL,
+                derived_answer TEXT,
+                score REAL NOT NULL,
+                max_score REAL NOT NULL,
+                steps_json TEXT NOT NULL,
+                feedback TEXT NOT NULL
+            );
+            """
+        )
+        await conn.execute(
+            "INSERT INTO questions (session_id, position, label, text, response_section) "
+            "VALUES (1, 0, '1', 'Questão um', 'resposta')"
+        )
+        await conn.execute(
+            "INSERT INTO question_results "
+            "(session_id, question_id, key_source, score, max_score, steps_json, feedback) "
+            "VALUES (1, 1, 'uploaded', 1.5, 2.0, '[]', 'Bom trabalho.')"
+        )
+        await conn.execute("PRAGMA user_version = 1")
+        await conn.commit()
+
+    async with open_repository(db_path):
+        pass
+
+    assert await _read_user_version(db_path) == SCHEMA_VERSION
+    async with aiosqlite.connect(db_path) as conn:
+        async with conn.execute("SELECT enunciado FROM questions WHERE label = '1'") as cursor:
+            row = await cursor.fetchone()
+        assert row is not None
+        assert str(row[0]) == ""
+
+        async with conn.execute(
+            "SELECT feedback_json FROM question_results WHERE question_id = 1"
+        ) as cursor:
+            row = await cursor.fetchone()
+        assert row is not None
+        assert json.loads(str(row[0])) == {
+            "strengths": "",
+            "gaps": "Bom trabalho.",
+            "study_guidance": "",
+        }
 
 
 def _transcription() -> Transcription:
@@ -357,7 +419,7 @@ def _result(
     score: float = 1.5,
     max_score: float = 2.0,
     steps: list[StepFeedback] | None = None,
-    feedback: str = "Bom trabalho.",
+    feedback: Feedback | None = None,
 ) -> QuestionResult:
     return QuestionResult(
         label=label,
@@ -366,7 +428,7 @@ def _result(
         score=score,
         max_score=max_score,
         steps=steps if steps is not None else [_step()],
-        feedback=feedback,
+        feedback=feedback if feedback is not None else Feedback(gaps="Bom trabalho."),
     )
 
 
@@ -582,14 +644,14 @@ async def test_special_characters_round_trip_verbatim(tmp_path: Path) -> None:
         )
         await repository.save_question_results(
             session_id,
-            [_result("1", feedback=feedback)],
+            [_result("1", feedback=Feedback(gaps=feedback))],
             question_ids,
         )
 
     async with aiosqlite.connect(db_path) as conn:
         async with conn.execute(
             """
-            SELECT q.text, qr.feedback
+            SELECT q.text, qr.feedback_json
             FROM questions AS q
             JOIN question_results AS qr ON qr.question_id = q.id
             WHERE q.session_id = ?
@@ -600,7 +662,7 @@ async def test_special_characters_round_trip_verbatim(tmp_path: Path) -> None:
 
     assert row is not None
     assert str(row[0]) == texto
-    assert str(row[1]) == feedback
+    assert Feedback.model_validate_json(str(row[1])).gaps == feedback
 
 
 async def _count_rows(conn: aiosqlite.Connection, table: str, session_id: int) -> int:
@@ -861,7 +923,7 @@ async def test_get_session_returns_full_record(tmp_path: Path) -> None:
     assert record.results[0].max_score == 2.0
     assert record.results[0].steps[0].awarded_points == 1.5
     assert record.results[0].steps[0].rationale == "Dedução correta"
-    assert record.results[0].feedback == "Bom trabalho."
+    assert record.results[0].feedback.gaps == "Bom trabalho."
     assert record.results[1].key_source is KeySource.AI_DERIVED
     assert record.results[1].derived_answer is None
 

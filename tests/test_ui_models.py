@@ -130,11 +130,16 @@ def test_transcription_response_round_trips_populated_questions() -> None:
     assert [question.texto for question in response.questions] == ["Questão 1.", "Questão 2."]
 
 
-def test_confirmed_question_to_dict_emits_three_fields() -> None:
-    """UI-06: a confirmed question serializes label, statement, and max_score."""
+def test_confirmed_question_to_dict_emits_its_fields() -> None:
+    """UI-06: a confirmed question serializes label, statement, max_score, and enunciado."""
     question = ConfirmedQuestion(label="1", statement="Enunciado.", max_score=4.0)
 
-    assert question.to_dict() == {"label": "1", "statement": "Enunciado.", "max_score": 4.0}
+    assert question.to_dict() == {
+        "label": "1",
+        "statement": "Enunciado.",
+        "max_score": 4.0,
+        "enunciado": "",
+    }
 
 
 def test_step_round_trips_its_five_fields() -> None:
@@ -174,7 +179,7 @@ def test_question_result_uploaded_key_has_no_derived_answer() -> None:
                     "rationale": "Bom.",
                 }
             ],
-            "feedback": "Bom trabalho.",
+            "feedback": {"strengths": "Bom trabalho.", "gaps": "", "study_guidance": ""},
         }
     )
 
@@ -183,7 +188,7 @@ def test_question_result_uploaded_key_has_no_derived_answer() -> None:
     assert result.score == 3.0
     assert result.max_score == 4.0
     assert result.steps[0].awarded_points == 3.0
-    assert result.feedback == "Bom trabalho."
+    assert result.feedback.strengths == "Bom trabalho."
 
 
 def test_question_result_ai_derived_key_carries_derived_answer() -> None:
@@ -196,7 +201,7 @@ def test_question_result_ai_derived_key_carries_derived_answer() -> None:
             "score": 0.0,
             "max_score": 2.0,
             "steps": [],
-            "feedback": "Resposta em branco.",
+            "feedback": {"strengths": "", "gaps": "Resposta em branco.", "study_guidance": ""},
         }
     )
 
@@ -216,7 +221,7 @@ def test_evaluation_result_round_trips_questions_and_totals() -> None:
                     "score": 1.0,
                     "max_score": 2.0,
                     "steps": [],
-                    "feedback": "ok",
+                    "feedback": {"strengths": "", "gaps": "", "study_guidance": ""},
                 }
             ],
             "total_score": 1.0,
@@ -332,7 +337,7 @@ def test_history_record_round_trips_documents_questions_and_results() -> None:
                     "score": 2.0,
                     "max_score": 2.0,
                     "steps": [],
-                    "feedback": "Correto.",
+                    "feedback": {"strengths": "Correto.", "gaps": "", "study_guidance": ""},
                 }
             ],
         }
@@ -373,7 +378,7 @@ def test_evaluation_request_to_dict_emits_full_envelope_with_nulls() -> None:
             "observacoes_visuais": [],
         },
         "answer_key_transcription": None,
-        "questions": [{"label": "1", "statement": "Enunciado.", "max_score": 4.0}],
+        "questions": [{"label": "1", "statement": "Enunciado.", "max_score": 4.0, "enunciado": ""}],
     }
 
 
