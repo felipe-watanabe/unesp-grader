@@ -29,32 +29,35 @@ from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription, TranscriptionLine
 
 
-def test_health_response_exposes_its_four_fields() -> None:
-    """API-03: health carries status, provider, keyring backend, and DB status."""
+def test_health_response_exposes_its_five_fields() -> None:
+    """API-03: health carries status, provider, keyring backend, DB status, version."""
     response = HealthResponse(
         status="ok",
         gateway_provider="deepseek",
         keyring_backend="keyring",
         database="ok",
+        version="6bdc888",
     )
 
     assert response.status == "ok"
     assert response.gateway_provider == "deepseek"
     assert response.keyring_backend == "keyring"
     assert response.database == "ok"
+    assert response.version == "6bdc888"
 
 
 def test_health_response_round_trips_json_and_rejects_unknown_status() -> None:
     """API-03: the health shape round-trips; only ok/degraded are valid statuses."""
     response = HealthResponse.model_validate_json(
         '{"status": "degraded", "gateway_provider": "openrouter", '
-        '"keyring_backend": "env", "database": "unavailable"}'
+        '"keyring_backend": "env", "database": "unavailable", "version": "6bdc888"}'
     )
 
     assert response.status == "degraded"
     assert response.gateway_provider == "openrouter"
     assert response.keyring_backend == "env"
     assert response.database == "unavailable"
+    assert response.version == "6bdc888"
 
     with pytest.raises(ValidationError):
         HealthResponse.model_validate(

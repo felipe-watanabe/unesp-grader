@@ -27,17 +27,25 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
         yield test_client
 
 
-def test_health_returns_the_four_contract_fields(client: TestClient) -> None:
-    """API-03: health returns service health, provider, keyring, and DB status."""
+def test_health_returns_the_five_contract_fields(client: TestClient) -> None:
+    """API-03: health returns status, provider, keyring, DB status, and version."""
     response = client.get("/api/v1/health")
 
     assert response.status_code == 200
     body = response.json()
-    assert set(body) == {"status", "gateway_provider", "keyring_backend", "database"}
+    assert set(body) == {
+        "status",
+        "gateway_provider",
+        "keyring_backend",
+        "database",
+        "version",
+    }
     assert body["status"] in {"ok", "degraded"}
     assert isinstance(body["gateway_provider"], str)
     assert body["keyring_backend"] in {"keyring", "env"}
     assert body["database"] in {"ok", "unavailable"}
+    assert isinstance(body["version"], str)
+    assert body["version"] != ""
 
 
 def test_health_never_exposes_a_raw_secret(
@@ -59,6 +67,7 @@ def test_health_never_exposes_a_raw_secret(
         "gateway_provider",
         "keyring_backend",
         "database",
+        "version",
     }
     # No field name may itself be a secret-bearing field (the provider is masked
     # to its name only; `keyring_backend` is a non-secret status, not a key).

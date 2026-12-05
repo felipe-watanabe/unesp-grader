@@ -153,6 +153,20 @@ def test_configure_logging_omits_empty_secret(monkeypatch: pytest.MonkeyPatch) -
     assert cli._log_path is None
 
 
+def test_version_flag_prints_identifier_and_exits_zero(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CLI-01: ``--version`` prints the program name and identifier, then exits 0."""
+    monkeypatch.setattr(cli, "get_version", lambda: "abc1234")
+
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["--version"])
+
+    assert excinfo.value.code == 0
+    assert capsys.readouterr().out.strip() == "unesp-grader abc1234"
+
+
 def test_launch_app_configures_logging_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """LOG-05: the full app configures logging before launching."""
     configure_logging = Mock()
