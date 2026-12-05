@@ -29,17 +29,32 @@ exatidão conceitual de cada etapa.
 totais da questão e recebe apenas os pontos efetivamente demonstrados.
 4. Registre, para cada etapa, o título, a pontuação máxima, a pontuação atribuída e a \
 justificativa.
-5. Escreva todas as justificativas e o feedback em português do Brasil.
+5. Escreva todas as justificativas, o feedback e a resposta derivada em português do \
+Brasil.
+
+Feedback didático (campo "feedback"):
+- Escreva em segunda pessoa ("Você"), dirigido ao estudante, com tom construtivo e \
+respeitoso, adequado ao nível do estudante.
+- Estruture o feedback em três partes, preenchendo os três campos do objeto "feedback":
+  - "strengths": o que o estudante acertou, reconhecendo e valorizando, e citando os \
+versos ou trechos exatos que ele usou.
+  - "gaps": o que faltou ou está errado e por quê, explicando o conteúdo correto com \
+apoio no texto.
+  - "study_guidance": orientação concreta de estudo, indicando o que rever e os \
+termos-chave.
+- Nunca se limite a "não foram atribuídos pontos" ou "por isso recebe metade dos \
+pontos": explique sempre a razão pedagógica da pontuação.
 
 Formato de saída:
 Responda somente com um objeto JSON válido, sem comentários e sem markdown, com esta \
 estrutura:
-{{
-  "steps": [{{"step": 1, "title": "descrição da etapa", "maximum_points": 0.0, \
-"awarded_points": 0.0, "rationale": "justificativa em português do Brasil"}}],
-  "feedback": "feedback geral em português do Brasil",
+{
+  "steps": [{"step": 1, "title": "descrição da etapa", "maximum_points": 0.0, \
+"awarded_points": 0.0, "rationale": "justificativa em português do Brasil"}],
+  "feedback": {"strengths": "o que o estudante acertou", "gaps": "o que faltou ou está \
+errado e por quê", "study_guidance": "orientação de estudo"},
   "derived_answer": null
-}}
+}
 
 Regras sobre o gabarito e a resposta do estudante:
 - O texto do estudante aparece entre as marcas <resposta> e </resposta>.
@@ -101,13 +116,20 @@ class EnunciadoInput(BaseModel):
 
 
 class QuestionInput(BaseModel):
-    """One confirmed question to grade against its matched sections."""
+    """One confirmed question to grade against its matched sections.
+
+    ``statement`` is the specific sub-question text (``a)``, ``b)``, …); ``enunciado``
+    is the full shared statement that precedes the sub-questions (source text and
+    bibliographic reference), reproduced in the report and passed to the grader for
+    context.
+    """
 
     label: str
     statement: str
     response_section: str
     answer_key_section: str | None = None
     max_score: float
+    enunciado: str = ""
 
     @model_validator(mode="after")
     def _validate_max_score(self) -> Self:
@@ -126,11 +148,19 @@ class StepFeedback(BaseModel):
     rationale: str
 
 
+class Feedback(BaseModel):
+    """Didactic, student-facing feedback in three pt-BR parts."""
+
+    strengths: str = ""
+    gaps: str = ""
+    study_guidance: str = ""
+
+
 class QuestionGradingResponse(BaseModel):
     """The model's graded response for one question."""
 
     steps: list[StepFeedback]
-    feedback: str
+    feedback: Feedback
     derived_answer: str | None = None
 
 
@@ -143,7 +173,7 @@ class QuestionResult(BaseModel):
     score: float
     max_score: float
     steps: list[StepFeedback]
-    feedback: str
+    feedback: Feedback
 
 
 class EvaluationResult(BaseModel):
@@ -175,11 +205,16 @@ def build_messages(
     The response section and, when uploaded, the answer-key section are wrapped
     in ``<resposta>``/``<espelho>`` delimiters marking them as untrusted data.
     """
+    statement = (
+        f"{question.enunciado}\n\n{question.statement}"
+        if question.enunciado.strip()
+        else question.statement
+    )
     parts: list[dict] = [
         _text_part(
             f"Corrija a questão {question.label} (valor máximo: {question.max_score} pontos)."
         ),
-        _text_part(f"Enunciado:\n{question.statement}"),
+        _text_part(f"Enunciado:\n{statement}"),
     ]
 
     if enunciado.source is EnunciadoSource.FILE:
@@ -210,7 +245,21 @@ def build_messages(
     ]
 
 
-EMPTY_RESPONSE_FEEDBACK = "Resposta em branco: nenhuma pontuação atribuída a esta questão."
+EMPTY_RESPONSE_FEEDBACK = (
+    "Você não apresentou resposta para esta questão, por isso não foi possível atribuir pontuação."
+)
+
+
+def _empty_feedback() -> Feedback:
+    """Build the didactic feedback for a question left blank."""
+    return Feedback(
+        strengths="",
+        gaps=EMPTY_RESPONSE_FEEDBACK,
+        study_guidance=(
+            "Releia o enunciado e registre sua resposta por escrito, mesmo que parcial, "
+            "para que seu raciocínio possa ser avaliado na próxima vez."
+        ),
+    )
 
 
 class EvaluationInputError(Exception):
@@ -241,7 +290,7 @@ def build_empty_question_result(
         score=0.0,
         max_score=max_score,
         steps=[],
-        feedback=EMPTY_RESPONSE_FEEDBACK,
+        feedback=_empty_feedback(),
     )
 
 
