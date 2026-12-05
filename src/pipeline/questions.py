@@ -42,11 +42,22 @@ def _normalize_number(number: str) -> str:
     return number.lstrip("0") or "0"
 
 
+def _parent_label(label: str) -> str:
+    """Return the parent question label (``1a`` → ``1``, ``I`` → ``I``)."""
+    return re.sub(r"[a-z]+$", "", label)
+
+
 class Question(BaseModel):
-    """One detected question with its enumeration label and verbatim text."""
+    """One detected question with its enumeration label and verbatim text.
+
+    ``texto`` is the specific sub-question text (``a)``, ``b)``, …); ``enunciado``
+    is the shared statement that precedes the sub-questions — the source text and
+    bibliographic reference — reproduced verbatim in the report.
+    """
 
     label: str
     texto: str
+    enunciado: str = ""
 
 
 def parse_enumeration(texto: str) -> str | None:
@@ -119,15 +130,16 @@ def _split_sections(
     *,
     prepend_preamble: bool,
     stop_at_boundary: bool,
-) -> list[tuple[str, str]]:
+) -> tuple[list[tuple[str, str]], dict[str, str]]:
     """Split enumerated lines into ``(label, text)`` sections, resolving hierarchy.
 
     A literal header (``Questão N``/``Resolução N``) followed by alphabetic items
     (``a``, ``b``, …) becomes their parent: the items are labeled ``Na``, ``Nb``, …
     and the header line, its preamble, and any numbered/roman/alphanumeric content
-    in the body are dropped (shared context already carried by the statement
-    images). A literal header not followed by items is its own section. A bare
-    numeric header (``N.``/``N)``) also parents its alphabetic items, but a
+    in the body are dropped from the item text — but the preamble (source text and
+    bibliographic reference) is preserved as the parent's ``enunciado`` (returned in
+    the second value). A literal header not followed by items is its own section. A
+    bare numeric header (``N.``/``N)``) also parents its alphabetic items, but a
     following header ends it as a leaf. Outside a literal header, alphanumeric
     (``1a``) and roman (``I.``) labels are self-contained items.
 
@@ -136,8 +148,12 @@ def _split_sections(
     stops there (used to detect questions from the printed statement); otherwise the
     boundary just flushes the current item while keeping the header prefix, so the
     answer items still inherit the question number (used to match answer sections).
+
+    Returns ``(sections, enunciados)``: ``sections`` is the ordered ``(label, text)``
+    list, and ``enunciados`` maps each parent label to its shared statement text.
     """
     sections: list[tuple[str, str]] = []
+    enunciados: dict[str, str] = {}
     prefix: str | None = None
     pending_header: str | None = None
     in_literal_question: bool = False
@@ -212,6 +228,7 @@ def _split_sections(
                 if pending_header is not None:
                     prefix = pending_header
                     pending_header = None
+                    enunciados[prefix] = "\n".join(header_lines[1:]).strip()
                     header_lines = []
             else:
                 # Alphanumeric/roman inside a literal question's body is content.
@@ -224,6 +241,7 @@ def _split_sections(
             if kind == "alpha":
                 prefix = pending_header
                 pending_header = None
+                enunciados[prefix] = "\n".join(header_lines).strip()
                 header_lines = []
             else:
                 flush_header_as_leaf()
@@ -242,7 +260,7 @@ def _split_sections(
         first_label, first_text = sections[0]
         sections[0] = (first_label, "\n".join([*pre_lines, first_text]))
 
-    return sections
+    return sections, enunciados
 
 
 def detect_questions(transcription: Transcription) -> list[Question]:
@@ -257,9 +275,18 @@ def detect_questions(transcription: Transcription) -> list[Question]:
     (``label == ""``) containing the whole joined text, and an empty transcription
     yields ``[]``.
     """
-    sections = _split_sections(transcription.linhas, prepend_preamble=True, stop_at_boundary=True)
+    sections, enunciados = _split_sections(
+        transcription.linhas, prepend_preamble=True, stop_at_boundary=True
+    )
     if sections:
-        return [Question(label=label, texto=text) for label, text in sections]
+        return [
+            Question(
+                label=label,
+                texto=text,
+                enunciado=enunciados.get(_parent_label(label), ""),
+            )
+            for label, text in sections
+        ]
 
     text = "\n".join(line.texto for line in transcription.linhas)
     if transcription.linhas:
@@ -280,10 +307,7 @@ def match_sections(
     top-level header are matched to their combined labels (``Na``).
     """
     labels = {question.label for question in questions if question.label}
-    return {
-        label: text
-        for label, text in _split_sections(
-            transcription.linhas, prepend_preamble=False, stop_at_boundary=False
-        )
-        if label in labels
-    }
+    sections, _ = _split_sections(
+        transcription.linhas, prepend_preamble=False, stop_at_boundary=False
+    )
+    return {label: text for label, text in sections if label in labels}
