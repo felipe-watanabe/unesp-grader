@@ -26,11 +26,14 @@ Regras de transcrição:
    começando sempre em [L01].
 3. Preserve literalmente a ortografia, a acentuação, a pontuação, o uso de
    maiúsculas e minúsculas e a hifenização originais. Nunca corrija erros de
-   escrita, mesmo quando parecerem óbvios.
+   escrita, mesmo quando parecerem óbvios ou quando houver dúvida sobre a leitura.
 4. Se uma palavra ou trecho estiver riscado, marque-o com {RASURA_MARKER} na
    posição original, sem remover o restante da linha.
-5. Se uma palavra ou trecho for ilegível, marque-o com {ILEGIVEL_MARKER} na
-   posição original, sem tentar adivinhar o conteúdo.
+5. Se uma palavra, trecho ou sentença for ilegível, ou se você tiver qualquer
+   dúvida sobre a leitura (total ou parcial), marque-o com {ILEGIVEL_MARKER} na
+   posição original. Em caso de dúvida ou de falha total ou parcial na
+   transcrição, nunca tente adivinhar, completar ou corrigir por conta própria:
+   registre {ILEGIVEL_MARKER} em vez de arriscar uma leitura.
 6. Se houver imagem, figura ou desenho incorporado, registre {FIGURA_MARKER} na
    posição em que ele aparece.
 7. Não acrescente conteúdo que não exista no documento e não omita nenhum texto
