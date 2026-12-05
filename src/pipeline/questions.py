@@ -23,8 +23,23 @@ _ENUMERATION_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^[IVXLCDM]+[.]"),  # roman: I., II.
 )
 
-# A top-level question header such as ``Questão 1`` / ``QUESTÃO 02`` / ``Questao 3``.
-_QUESTION_HEADER_RE = re.compile(r"^quest[a-zãõ]+\s*[.:\-–—]?\s*(\d+)\b", re.IGNORECASE)
+# A top-level question header such as ``Questão 1`` / ``QUESTÃO 02`` / ``Resolução 3``.
+_QUESTION_HEADER_RE = re.compile(
+    r"^(?:quest[a-zãõ]+|resolu[cç][a-zãõ]+)\s*[.:\-–—]?\s*(\d+)\b",
+    re.IGNORECASE,
+)
+
+# The answer boundary on a Vunesp answer sheet: the printed question ends and the
+# student's answer begins (``RASCUNHO`` / ``RESOLUÇÃO E RESPOSTA``).
+_ANSWER_BOUNDARY_RE = re.compile(
+    r"^(?:rascunho|resolu[cç][aã]o\s+e\s+respostas?)\b",
+    re.IGNORECASE,
+)
+
+
+def _normalize_number(number: str) -> str:
+    """Strip leading zeros from a question number (``01`` → ``1``, ``0`` → ``0``)."""
+    return number.lstrip("0") or "0"
 
 
 class Question(BaseModel):
@@ -51,27 +66,32 @@ def parse_enumeration(texto: str) -> str | None:
 
 
 def parse_question_header(texto: str) -> str | None:
-    """Return the number of a top-level question header (``Questão 1``).
+    """Return the number of a top-level question header (``Questão 1``/``Resolução 3``).
 
-    Recognizes ``Questão N``, ``Questao N``, and their uppercase variants, with
-    an optional ``.``/``:``/``-`` separator. Returns ``None`` when the line does
-    not begin with a question header.
+    Recognizes ``Questão N``/``Questao N`` and ``Resolução N``/``Resolucao N``,
+    with an optional ``.``/``:``/``-`` separator and any casing. Leading zeros are
+    stripped (``Questão 01`` → ``1``). Returns ``None`` when the line does not
+    begin with a question header.
     """
     candidate = texto.lstrip()
     match = _QUESTION_HEADER_RE.match(candidate)
     if match is not None:
-        return match.group(1)
+        return _normalize_number(match.group(1))
     return None
 
 
 def _match_enumeration(texto: str) -> tuple[str, str] | None:
     """Classify a leading enumeration as ``(kind, label)``.
 
-    ``kind`` is ``"header"`` (a top-level question: ``Questão N`` or ``N.``/``N)``),
+    ``kind`` is ``"boundary"`` (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``), ``"header"``
+    (a top-level question: ``Questão N``/``Resolução N`` or ``N.``/``N)``),
     ``"alphanum"`` (``1a``), ``"alpha"`` (``a``), or ``"roman"`` (``I``). Returns
     ``None`` for a line that does not begin with a recognized enumeration.
     """
     candidate = texto.lstrip()
+
+    if _ANSWER_BOUNDARY_RE.match(candidate):
+        return ("boundary", "")
 
     header = parse_question_header(candidate)
     if header is not None:
@@ -85,7 +105,10 @@ def _match_enumeration(texto: str) -> tuple[str, str] | None:
     ):
         match = pattern.match(candidate)
         if match is not None:
-            return (kind, match.group(0).rstrip(".)"))
+            label = match.group(0).rstrip(".)")
+            if kind == "header":
+                label = _normalize_number(label)
+            return (kind, label)
 
     return None
 
@@ -94,15 +117,22 @@ def _split_sections(
     lines: list[TranscriptionLine],
     *,
     prepend_preamble: bool,
+    stop_at_boundary: bool,
 ) -> list[tuple[str, str]]:
     """Split enumerated lines into ``(label, text)`` sections, resolving hierarchy.
 
-    A top-level header (``Questão N`` or ``N.``/``N)``) followed by bare alphabetic
-    items (``a``, ``b``, …) becomes their parent: the items are labeled ``Na``,
-    ``Nb``, … and the header line plus its preamble is dropped (shared context
-    already carried by the statement images). A header not followed by items is
-    its own section. Alphanumeric (``1a``) and roman (``I.``) labels are
+    A top-level header (``Questão N``/``Resolução N`` or ``N.``/``N)``) followed by
+    bare alphabetic items (``a``, ``b``, …) becomes their parent: the items are
+    labeled ``Na``, ``Nb``, … and the header line plus its preamble is dropped
+    (shared context already carried by the statement images). A header not followed
+    by items is its own section. Alphanumeric (``1a``) and roman (``I.``) labels are
     self-contained.
+
+    An answer boundary (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``) separates the printed
+    question from the student's answer. When ``stop_at_boundary`` is set, the split
+    stops there (used to detect questions from the printed statement); otherwise the
+    boundary just flushes the current item while keeping the header prefix, so the
+    answer items still inherit the question number (used to match answer sections).
     """
     sections: list[tuple[str, str]] = []
     prefix: str | None = None
@@ -139,6 +169,13 @@ def _split_sections(
             continue
 
         kind, label = classified
+        if kind == "boundary":
+            flush_item()
+            flush_header_as_leaf()
+            if stop_at_boundary:
+                break
+            continue
+
         if kind == "header":
             flush_item()
             flush_header_as_leaf()
@@ -185,7 +222,7 @@ def detect_questions(transcription: Transcription) -> list[Question]:
     (``label == ""``) containing the whole joined text, and an empty transcription
     yields ``[]``.
     """
-    sections = _split_sections(transcription.linhas, prepend_preamble=True)
+    sections = _split_sections(transcription.linhas, prepend_preamble=True, stop_at_boundary=True)
     if sections:
         return [Question(label=label, texto=text) for label, text in sections]
 
@@ -210,6 +247,8 @@ def match_sections(
     labels = {question.label for question in questions if question.label}
     return {
         label: text
-        for label, text in _split_sections(transcription.linhas, prepend_preamble=False)
+        for label, text in _split_sections(
+            transcription.linhas, prepend_preamble=False, stop_at_boundary=False
+        )
         if label in labels
     }
