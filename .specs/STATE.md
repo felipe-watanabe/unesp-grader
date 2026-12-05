@@ -56,6 +56,46 @@
 - **Date**: 2026-12-03
 - **Status**: active
 
+## Known issues
+
+Question-detection limitations found while analyzing the VESTIBULAR 2025 sample
+papers (`logs/provas/unesp-dia-1.pdf`, `unesp-dia-2.pdf`). None block the
+single-question embedded workflow; they surface with multi-question or unusual
+layouts. File: `src/pipeline/questions.py`.
+
+### KI-001 — `stop_at_boundary` truncates multi-question documents
+- **Symptom**: `detect_questions` stops at the *first* `RASCUNHO`/`RESOLUÇÃO E
+  RESPOSTA` boundary, so a multi-question statement (a full prova with 24
+  questions, or a multi-question answer sheet) yields only the first question's
+  labels.
+- **Context**: In the visual layout (and therefore the OCR output) the boundary
+  markers come *after* each question's items, so single-question detection is
+  correct; the problem is that stopping is global, not per-question. The earlier
+  hypothesis that the markers precede the question was an artifact of
+  `pymupdf`'s non-visual text order, not the rasterized reading order.
+- **Why open**: distinguishing the boundary's two roles (answer-sheet "the
+  student's answer starts here" vs. prova column header) and supporting
+  multi-question documents needs a design decision — e.g. drop the global stop,
+  deduplicate labels keeping the first occurrence, and ignore unlabelled content
+  after a boundary. A prototype of that fix was reverted pending the decision.
+- **Date**: 2026-12-05 · **Status**: open
+
+### KI-002 — Inline `a)`…`f)` list inside a question body
+- **Symptom**: `Questão 04` (dia-1) has an inline list
+  `a) … ; b) … ; c) … ; d) … ; e) … ; e f) …` mid-sentence. In the PDF these
+  markers are inline (safe), but if the OCR line-breaks right before a `b)`/`c)`
+  they land at line start and become spurious sub-items, duplicating `4a`/`4b`.
+- **Why open**: low likelihood (depends on OCR line-breaking) and hard to
+  disambiguate — the markers are the same letters used for real sub-items.
+- **Date**: 2026-12-05 · **Status**: open
+
+### KI-003 — Shared-context preamble is prepended to the first question
+- **Symptom**: blocks such as "Para responder às questões 26 a 28, leia o
+  poema…" that precede `QUESTÃO 26` are prepended to question `26a` by
+  `prepend_preamble`. Cosmetic (no crash); the context is also carried by the
+  original statement images sent to the grader.
+- **Date**: 2026-12-05 · **Status**: open
+
 ## Handoff
 
 - **Feature**: 11 features (`.specs/features/01-…-11-*/`)
