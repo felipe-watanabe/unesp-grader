@@ -1,4 +1,5 @@
 local-docs
+/logs
 
 # Secrets and local environment (never commit real credentials)
 .env
