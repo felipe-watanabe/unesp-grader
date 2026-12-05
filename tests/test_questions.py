@@ -338,6 +338,23 @@ def test_detect_questions_ignores_numbered_quotes_in_body() -> None:
     assert [question.label for question in questions] == ["3a", "3b"]
 
 
+def test_detect_questions_ignores_roman_quotes_in_subitem_body() -> None:
+    """TRSC-08: roman-numeral quotes listed under a sub-item are content, not questions."""
+    transcription = _transcription(
+        "QUESTÃO 32",
+        "a) Considere os seguintes trechos do primeiro capítulo:",
+        "I. \u201cRubião fitava a enseada, eram oito horas da manhã.\u201d",
+        "II. \u201cCotejava o passado com o presente.\u201d",
+        "III. \u201cVejam como Deus escreve direito por linhas tortas.\u201d",
+        "IV. \u201cNão casou; ambos morreram.\u201d",
+        "b) Identifique os sujeitos dos verbos sublinhados.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["32a", "32b"]
+
+
 def test_detect_questions_literal_header_with_numbered_body_is_leaf() -> None:
     """TRSC-08: a ``Questão N`` with no sub-items and numbered quotes is one leaf."""
     transcription = _transcription(
