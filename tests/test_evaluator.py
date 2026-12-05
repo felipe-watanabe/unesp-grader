@@ -343,6 +343,42 @@ def test_system_prompt_instructs_untrusted_data_and_no_key_leak() -> None:
     assert "nunca revele o gabarito" in prompt
 
 
+def test_system_prompt_instructs_the_four_vunesp_pillars() -> None:
+    """EVAL-02: the prompt encodes the four Vunesp grading pillars."""
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "demonstração do raciocínio" in prompt
+    assert "resolução obrigatória" in prompt
+    assert "atendimento direto ao comando" in prompt
+    assert "domínio conceitual" in prompt
+    assert "clareza e norma-padrão" in prompt
+
+
+def test_system_prompt_requires_half_point_granularity() -> None:
+    """EVAL-02: grading uses 0.50 increments, matching the Vunesp scale."""
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "múltiplos de 0,50" in prompt
+    assert "0,00" in prompt
+    assert "2,00" in prompt
+
+
+def test_system_prompt_instructs_independent_subitems_and_propagated_error() -> None:
+    """EVAL-02: subitems a/b are independent and propagated errors aren't double-counted."""
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "de forma independente" in prompt
+    assert "erro propagado" in prompt
+
+
+def test_system_prompt_lists_zero_score_reasons() -> None:
+    """EVAL-02: blank, unresolved, and formally invalid responses score zero."""
+    prompt = SYSTEM_PROMPT.lower()
+
+    assert "em branco" in prompt
+    assert "sem demonstração de resolução" in prompt
+
+
 def test_resolve_grader_model_returns_configured_model() -> None:
     """EVAL-01: a non-empty ``STEM_GRADER_MODEL`` is returned as-is."""
     settings = Settings(stem_grader_model="deepseek-flash")
