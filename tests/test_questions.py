@@ -252,16 +252,24 @@ def test_match_sections_matches_alphanumeric_labels() -> None:
 
 
 def test_parse_question_header_recognizes_questao() -> None:
-    """TRSC-08: ``Questão N`` headers are recognized with their number."""
+    """TRSC-08: ``Questão N`` headers are recognized with a zero-normalized number."""
     assert parse_question_header("Questão 1") == "1"
-    assert parse_question_header("QUESTÃO 02") == "02"
+    assert parse_question_header("QUESTÃO 02") == "2"
     assert parse_question_header("Questao 3") == "3"
+
+
+def test_parse_question_header_recognizes_resolucao() -> None:
+    """TRSC-08: ``Resolução N`` answer-key headers are recognized like questions."""
+    assert parse_question_header("Resolução 1") == "1"
+    assert parse_question_header("RESOLUÇÃO 04") == "4"
+    assert parse_question_header("Resolucao 2") == "2"
 
 
 def test_parse_question_header_rejects_non_header() -> None:
     """TRSC-08: a line that is not a question header has no header number."""
     assert parse_question_header("1. Resolva a equação.") is None
     assert parse_question_header("a) Primeiro item.") is None
+    assert parse_question_header("RESOLUÇÃO E RESPOSTA") is None
 
 
 def test_detect_questions_labels_subitems_with_header() -> None:
@@ -334,4 +342,89 @@ def test_match_sections_maps_subitem_labels_under_headers() -> None:
         "1a": "a) Resposta do item a.",
         "1b": "b) Resposta do item b.",
         "2a": "a) Resposta da segunda.",
+    }
+
+
+def test_detect_questions_normalizes_leading_zero() -> None:
+    """TRSC-08: ``Questão 01`` yields labels ``1a``/``1b`` (no leading zero)."""
+    transcription = _transcription(
+        "Questão 01",
+        "a) Primeiro item.",
+        "b) Segundo item.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1a", "1b"]
+
+
+def test_detect_questions_stops_at_answer_boundary() -> None:
+    """TRSC-07/AD-011: question detection stops at the answer boundary.
+
+    An embedded statement (answer sheet) carries the printed question followed by
+    the student's answer. Detection must keep only the printed items, not the
+    duplicate items the student wrote under ``RESOLUÇÃO E RESPOSTA``.
+    """
+    transcription = _transcription(
+        "Questão 01",
+        "a) Item do enunciado.",
+        "b) Item do enunciado.",
+        "RASCUNHO",
+        "RESOLUÇÃO E RESPOSTA",
+        "a) Resposta do aluno.",
+        "b) Resposta do aluno.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["1a", "1b"]
+    assert [question.texto for question in questions] == [
+        "a) Item do enunciado.",
+        "b) Item do enunciado.",
+    ]
+
+
+def test_match_sections_maps_answer_items_after_boundary() -> None:
+    """TRSC-09: answer sections come after ``RESOLUÇÃO E RESPOSTA``, not before."""
+    transcription = _transcription(
+        "Questão 01",
+        "a) Item do enunciado.",
+        "b) Item do enunciado.",
+        "RASCUNHO",
+        "RESOLUÇÃO E RESPOSTA",
+        "a) Resposta do aluno a.",
+        "b) Resposta do aluno b.",
+    )
+    questions = [
+        Question(label="1a", texto="Item a"),
+        Question(label="1b", texto="Item b"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {
+        "1a": "a) Resposta do aluno a.",
+        "1b": "b) Resposta do aluno b.",
+    }
+
+
+def test_match_sections_maps_resolucao_header() -> None:
+    """TRSC-09: a ``Resolução N`` answer-key header maps to the question labels."""
+    transcription = _transcription(
+        "Resolução 1",
+        "a) Gabarito do item a.",
+        "b) Gabarito do item b.",
+        "Resolução 2",
+        "a) Outra questão.",
+    )
+    questions = [
+        Question(label="1a", texto="Item a"),
+        Question(label="1b", texto="Item b"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {
+        "1a": "a) Gabarito do item a.",
+        "1b": "b) Gabarito do item b.",
     }
