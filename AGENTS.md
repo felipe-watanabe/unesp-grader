@@ -8,8 +8,9 @@ Machine-readable guidance for LLM coding agents working in this repository.
 
 ## Language mandate (CRITICAL — never violate)
 
-- **English**: all code, API schemas, variable names, docstrings, comments, logs, tests, `README.md`, `AGENTS.md`, commit messages.
+- **English**: all code, API schemas, variable names, docstrings, comments, logs, tests, `AGENTS.md`, commit messages, and the canonical `README.md`.
 - **Brazilian Portuguese (pt-BR)**: every user-facing string — web UI, CLI interactive prompts, exported PDF/Markdown reports, LLM system prompts, JSON feedback fields, and error messages.
+- **README is bilingual**: `README.md` (English, canonical) and `README.pt-BR.md` (pt-BR translation) are updated together in the same change; on divergence, the English version is authoritative.
 - **User-facing warnings/errors** (`.env` permission warnings, missing-secret errors, CLI warnings) are user-facing → pt-BR, emitted via `logging`. Internal/debug log lines are English.
 
 ## Architecture invariants

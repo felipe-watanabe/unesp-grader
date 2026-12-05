@@ -1,5 +1,7 @@
 # unesp-grader
 
+[English](README.md) · [Português](README.pt-BR.md)
+
 Local-first, cross-platform desktop app for grading **UNESP 2nd-phase (Vunesp) open-ended questions**. It transcribes a student's handwritten answer, then grades it step by step against an uploaded answer key (or an AI-derived answer), awarding proportional partial credit with pt-BR feedback.
 
 Windows 10/11 · Ubuntu Linux · macOS
