@@ -24,6 +24,7 @@ from src.api.schemas import (
 )
 from src.core.config import Settings, get_settings
 from src.core.secrets import keyring_backend_status
+from src.core.version import get_version
 from src.db.cache_key import cache_key_for
 from src.db.repository import DocumentRecord, Repository, SessionRecord
 from src.db.storage import save_document_file
@@ -87,6 +88,7 @@ async def health(request: Request) -> HealthResponse:
         gateway_provider=get_settings().gateway_provider,
         keyring_backend=keyring_backend_status(),
         database=database,
+        version=get_version(),
     )
 
 

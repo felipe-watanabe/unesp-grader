@@ -12,12 +12,13 @@ from src.pipeline.transcriber import Transcription
 
 
 class HealthResponse(BaseModel):
-    """Service health, masked gateway provider, keyring backend, and DB status."""
+    """Service health, masked provider, keyring backend, DB status, and version."""
 
     status: Literal["ok", "degraded"]
     gateway_provider: str
     keyring_backend: str
     database: str
+    version: str
 
 
 class ErrorResponse(BaseModel):

@@ -18,6 +18,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from src.api.routes import router
 from src.core.config import Settings, get_settings
 from src.core.secrets import SecretNotFoundError
+from src.core.version import get_version
 from src.db.repository import get_db_path
 from src.db.storage import MAX_UPLOAD_DIMENSION, DocumentTooLargeError
 from src.gateway.client import GatewayClient
@@ -143,7 +144,7 @@ def create_app(
     settings: Settings | None = None,
 ) -> FastAPI:
     """Build the API app with loopback CORS, upload limits, and error mapping."""
-    application = FastAPI(title="UNESP Grader API", version="1.0.0")
+    application = FastAPI(title="UNESP Grader API", version=get_version())
     application.state.settings = settings if settings is not None else get_settings()
     application.state.db_path = db_path if db_path is not None else get_db_path()
     application.state.gateway_client = gateway_client

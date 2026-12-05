@@ -23,6 +23,7 @@ import keyring
 
 from src.core.config import get_settings
 from src.core.logging import configure_logging, resolve_log_level
+from src.core.version import get_version
 
 API_HOST = "127.0.0.1"
 API_PORT = 8000
@@ -52,6 +53,7 @@ def _configure_logging() -> None:
         level=resolve_log_level(settings.log_level),
         secrets=secrets,
     )
+    logger.info("Starting unesp-grader %s", get_version())
 
 
 def _log_path_suffix() -> str:
@@ -216,6 +218,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unesp-grader",
         description="Orquestrador local do corretor UNESP.",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {get_version()}",
     )
     subparsers = parser.add_subparsers(dest="command")
     subparsers.add_parser("api-only", help="Inicia apenas o backend FastAPI.")
