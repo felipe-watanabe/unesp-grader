@@ -40,10 +40,15 @@ class HealthInfo:
 class DetectedQuestion:
     label: str
     texto: str
+    enunciado: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> DetectedQuestion:
-        return cls(label=data["label"], texto=data["texto"])
+        return cls(
+            label=data["label"],
+            texto=data["texto"],
+            enunciado=data.get("enunciado", ""),
+        )
 
 
 @dataclass(frozen=True)
@@ -88,6 +93,21 @@ class Step:
         )
 
 
+@dataclass(frozen=True)
+class Feedback:
+    strengths: str
+    gaps: str
+    study_guidance: str
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Feedback:
+        return cls(
+            strengths=data.get("strengths", ""),
+            gaps=data.get("gaps", ""),
+            study_guidance=data.get("study_guidance", ""),
+        )
+
+
 @dataclass(frozen=True, kw_only=True)
 class QuestionResult:
     label: str
@@ -96,7 +116,7 @@ class QuestionResult:
     score: float
     max_score: float
     steps: list[Step]
-    feedback: str
+    feedback: Feedback
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> QuestionResult:
@@ -107,7 +127,7 @@ class QuestionResult:
             score=data["score"],
             max_score=data["max_score"],
             steps=[Step.from_dict(item) for item in data["steps"]],
-            feedback=data["feedback"],
+            feedback=Feedback.from_dict(data["feedback"]),
         )
 
 
@@ -260,6 +280,7 @@ class ConfirmedQuestion:
     label: str
     statement: str
     max_score: float
+    enunciado: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

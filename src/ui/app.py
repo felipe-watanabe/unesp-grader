@@ -27,6 +27,7 @@ from src.ui.models import (
     EvaluationRequest,
     EvaluationResponse,
     Export,
+    Feedback,
     HistoryRecord,
     Line,
     QuestionResult,
@@ -415,6 +416,7 @@ def _build_evaluation_request(
                 label=question.label,
                 statement=question.texto,
                 max_score=max_scores[question.label],
+                enunciado=question.enunciado,
             )
             for question in confirmed
         ],
@@ -536,6 +538,18 @@ def _render_history_questions(record: HistoryRecord) -> None:
                 st.text(question.answer_key_section)
 
 
+def _render_feedback(feedback: Feedback) -> None:
+    """Render the three-part didactic feedback, skipping empty parts."""
+    for heading, text in (
+        ("O que você acertou", feedback.strengths),
+        ("O que faltou ou está errado", feedback.gaps),
+        ("Orientação de estudo", feedback.study_guidance),
+    ):
+        if text.strip():
+            st.markdown(f"**{heading}**", unsafe_allow_html=False)
+            st.markdown(text, unsafe_allow_html=False)
+
+
 def _render_question_result(question: QuestionResult) -> None:
     with st.expander(
         f"Questão {question.label} — {question.score:.2f} de {question.max_score:.2f}",
@@ -552,7 +566,7 @@ def _render_question_result(question: QuestionResult) -> None:
             st.caption(f"Pontuação parcial: {step.awarded_points:.2f} de {step.maximum_points:.2f}")
             st.markdown(step.rationale, unsafe_allow_html=False)
         st.markdown("**Parecer final**")
-        st.markdown(question.feedback, unsafe_allow_html=False)
+        _render_feedback(question.feedback)
 
 
 def _confirmed_questions() -> list[DetectedQuestion]:
