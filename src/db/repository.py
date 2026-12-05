@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 import aiosqlite
 import platformdirs
 
-from src.pipeline.evaluator import KeySource, QuestionResult, StepFeedback
+from src.pipeline.evaluator import Feedback, KeySource, QuestionResult, StepFeedback
 from src.pipeline.questions import Question
 from src.pipeline.transcriber import Transcription
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 # concurrent tasks never interleave a multi-statement write.
 _WRITE_LOCK = asyncio.Lock()
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS transcription_cache (
@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS questions (
     label TEXT NOT NULL,
     text TEXT NOT NULL,
     response_section TEXT NOT NULL,
-    answer_key_section TEXT
+    answer_key_section TEXT,
+    enunciado TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS question_results (
@@ -80,7 +81,7 @@ CREATE TABLE IF NOT EXISTS question_results (
     score REAL NOT NULL,
     max_score REAL NOT NULL,
     steps_json TEXT NOT NULL,
-    feedback TEXT NOT NULL
+    feedback_json TEXT NOT NULL
 );
 """
 
@@ -102,6 +103,29 @@ async def _read_user_version(conn: aiosqlite.Connection) -> int:
     return int(row[0]) if row is not None else 0
 
 
+async def _migrate_v1_to_v2(conn: aiosqlite.Connection) -> None:
+    """Add the per-question ``enunciado`` and store the structured feedback as JSON.
+
+    The ``feedback`` column from schema v1 held a free-form string; it is renamed to
+    ``feedback_json`` and each value is rewritten to the new three-part JSON shape,
+    preserving the old text as the ``gaps`` part.
+    """
+    await conn.execute("ALTER TABLE questions ADD COLUMN enunciado TEXT NOT NULL DEFAULT ''")
+    await conn.execute("ALTER TABLE question_results RENAME COLUMN feedback TO feedback_json")
+    async with conn.execute("SELECT id, feedback_json FROM question_results") as cursor:
+        rows = list(await cursor.fetchall())
+    for row_id, old_feedback in rows:
+        payload = json.dumps(
+            {"strengths": "", "gaps": str(old_feedback or ""), "study_guidance": ""},
+            ensure_ascii=False,
+        )
+        await conn.execute(
+            "UPDATE question_results SET feedback_json = ? WHERE id = ?",
+            (payload, int(row_id)),
+        )
+    await conn.commit()
+
+
 async def _migrate(conn: aiosqlite.Connection) -> None:
     """Bring the schema up to ``SCHEMA_VERSION`` without destroying data."""
     version = await _read_user_version(conn)
@@ -112,9 +136,8 @@ async def _migrate(conn: aiosqlite.Connection) -> None:
         )
     if version == 0:
         await _create_schema(conn)
-    elif version < SCHEMA_VERSION:
-        # Incremental migrations are chained here as the schema evolves.
-        pass
+    elif version == 1:
+        await _migrate_v1_to_v2(conn)
     if version != SCHEMA_VERSION:
         await conn.execute(f"PRAGMA user_version = {int(SCHEMA_VERSION)}")
         await conn.commit()
@@ -166,6 +189,7 @@ class QuestionRecord:
     text: str
     response_section: str
     answer_key_section: str | None
+    enunciado: str = ""
 
 
 @dataclass(frozen=True)
@@ -354,8 +378,9 @@ class Repository:
             cursor = await conn.execute(
                 """
                 INSERT INTO questions
-                    (session_id, position, label, text, response_section, answer_key_section)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (session_id, position, label, text, response_section, answer_key_section,
+                     enunciado)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     session_id,
@@ -364,6 +389,7 @@ class Repository:
                     question.texto,
                     response_sections.get(question.label, ""),
                     answer_key_sections.get(question.label),
+                    question.enunciado,
                 ),
             )
             question_id = cursor.lastrowid
@@ -383,7 +409,7 @@ class Repository:
             """
             INSERT INTO question_results
                 (session_id, question_id, key_source, derived_answer, score,
-                 max_score, steps_json, feedback)
+                 max_score, steps_json, feedback_json)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
@@ -398,7 +424,7 @@ class Repository:
                         [step.model_dump() for step in result.steps],
                         ensure_ascii=False,
                     ),
-                    result.feedback,
+                    result.feedback.model_dump_json(),
                 )
                 for result in results
             ],
@@ -556,7 +582,7 @@ class Repository:
 
         async with conn.execute(
             """
-            SELECT label, text, response_section, answer_key_section
+            SELECT label, text, response_section, answer_key_section, enunciado
             FROM questions
             WHERE session_id = ?
             ORDER BY position, id
@@ -570,6 +596,7 @@ class Repository:
                 text=str(row[1]),
                 response_section=str(row[2]),
                 answer_key_section=str(row[3]) if row[3] is not None else None,
+                enunciado=str(row[4]),
             )
             for row in question_rows
         ]
@@ -577,7 +604,7 @@ class Repository:
         async with conn.execute(
             """
             SELECT q.label, qr.key_source, qr.derived_answer, qr.score,
-                   qr.max_score, qr.steps_json, qr.feedback
+                   qr.max_score, qr.steps_json, qr.feedback_json
             FROM question_results AS qr
             JOIN questions AS q ON q.id = qr.question_id
             WHERE qr.session_id = ?
@@ -594,7 +621,7 @@ class Repository:
                 score=float(row[3]),
                 max_score=float(row[4]),
                 steps=[StepFeedback.model_validate(step) for step in json.loads(str(row[5]))],
-                feedback=str(row[6]),
+                feedback=Feedback.model_validate_json(str(row[6])),
             )
             for row in result_rows
         ]
