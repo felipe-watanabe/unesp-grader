@@ -124,12 +124,12 @@ def _split_sections(
 
     A literal header (``Questão N``/``Resolução N``) followed by alphabetic items
     (``a``, ``b``, …) becomes their parent: the items are labeled ``Na``, ``Nb``, …
-    and the header line, its preamble, and any numbered/roman content in the body
-    are dropped (shared context already carried by the statement images). A literal
-    header not followed by items is its own section. A bare numeric header
-    (``N.``/``N)``) also parents its alphabetic items, but a following header ends
-    it as a leaf. Alphanumeric (``1a``) and roman (``I.``) labels are self-contained
-    outside a literal header's body.
+    and the header line, its preamble, and any numbered/roman/alphanumeric content
+    in the body are dropped (shared context already carried by the statement
+    images). A literal header not followed by items is its own section. A bare
+    numeric header (``N.``/``N)``) also parents its alphabetic items, but a
+    following header ends it as a leaf. Outside a literal header, alphanumeric
+    (``1a``) and roman (``I.``) labels are self-contained items.
 
     An answer boundary (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``) separates the printed
     question from the student's answer. When ``stop_at_boundary`` is set, the split
@@ -140,7 +140,7 @@ def _split_sections(
     sections: list[tuple[str, str]] = []
     prefix: str | None = None
     pending_header: str | None = None
-    pending_is_literal: bool = False
+    in_literal_question: bool = False
     header_lines: list[str] = []
     current_label: str | None = None
     current_lines: list[str] = []
@@ -154,11 +154,10 @@ def _split_sections(
             current_lines = []
 
     def flush_header_as_leaf() -> None:
-        nonlocal pending_header, pending_is_literal, header_lines
+        nonlocal pending_header, header_lines
         if pending_header is not None:
             sections.append((pending_header, "\n".join(header_lines)))
             pending_header = None
-            pending_is_literal = False
             header_lines = []
 
     for line in lines:
@@ -177,6 +176,7 @@ def _split_sections(
         if kind == "boundary":
             flush_item()
             flush_header_as_leaf()
+            in_literal_question = False
             if stop_at_boundary:
                 break
             continue
@@ -185,34 +185,40 @@ def _split_sections(
             flush_item()
             flush_header_as_leaf()
             pending_header = label
-            pending_is_literal = True
+            in_literal_question = True
             header_lines = [text]
             prefix = None
             continue
 
         if kind == "numeric":
-            if pending_is_literal:
+            if in_literal_question:
                 # A bare number inside a literal question's body is quoted content.
-                header_lines.append(text)
+                if current_label is not None:
+                    current_lines.append(text)
+                else:
+                    header_lines.append(text)
                 continue
             flush_item()
             flush_header_as_leaf()
             pending_header = label
-            pending_is_literal = False
             header_lines = [text]
             prefix = None
             continue
 
         # Leaf item: alphabetic, alphanumeric, or roman.
-        if pending_is_literal:
+        if in_literal_question:
             if kind == "alpha":
-                prefix = pending_header
-                pending_header = None
-                pending_is_literal = False
-                header_lines = []
+                # A sub-item of the current literal question.
+                if pending_header is not None:
+                    prefix = pending_header
+                    pending_header = None
+                    header_lines = []
             else:
                 # Alphanumeric/roman inside a literal question's body is content.
-                header_lines.append(text)
+                if current_label is not None:
+                    current_lines.append(text)
+                else:
+                    header_lines.append(text)
                 continue
         elif pending_header is not None:
             if kind == "alpha":
