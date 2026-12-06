@@ -12,6 +12,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, Response, Upl
 from PIL import Image
 
 from src.api.schemas import (
+    DetectQuestionsRequest,
     DocumentReference,
     EvaluationRequest,
     EvaluationResponse,
@@ -37,7 +38,12 @@ from src.pipeline.evaluator import (
     QuestionInput,
     grade_questions,
 )
-from src.pipeline.questions import Question, detect_questions, match_sections
+from src.pipeline.questions import (
+    Question,
+    detect_questions,
+    detect_questions_from_text,
+    match_sections,
+)
 from src.pipeline.transcriber import resolve_ocr_model
 from src.pipeline.transcriber import transcribe as run_transcription
 from src.vision.preprocessor import (
@@ -181,6 +187,12 @@ async def transcribe(
         transcription=transcription,
         questions=questions,
     )
+
+
+@router.post("/detect-questions", response_model=list[Question])
+async def detect_questions_route(payload: DetectQuestionsRequest) -> list[Question]:
+    """Detect the questions (subitems) in a raw typed statement."""
+    return detect_questions_from_text(payload.text)
 
 
 def _document_image_data_urls(document: DocumentRecord) -> list[str]:
