@@ -28,8 +28,10 @@ from src.pipeline.evaluator import (
     build_messages,
     compute_score,
     grade_questions,
+    normalize_steps,
     resolve_grader_model,
     resolve_key_source,
+    snap_to_half_point,
 )
 
 
@@ -632,6 +634,56 @@ def test_compute_score_empty_steps_is_zero() -> None:
     assert compute_score([]) == 0.0
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (0.0, 0.0),
+        (0.24, 0.0),
+        (0.3, 0.5),
+        (0.37, 0.5),
+        (0.75, 0.5),
+        (0.8, 1.0),
+        (1.25, 1.0),
+        (1.3, 1.5),
+        (1.75, 1.5),
+        (2.0, 2.0),
+    ],
+)
+def test_snap_to_half_point_lands_on_the_half_point_grid(value: float, expected: float) -> None:
+    """EVAL-03: scores snap to the 0.50 grid, rounding up only from a 0.30 remainder."""
+    assert snap_to_half_point(value) == expected
+
+
+def test_snap_to_half_point_never_returns_a_negative_value() -> None:
+    """EVAL-03: negative inputs clamp to zero before snapping."""
+    assert snap_to_half_point(-0.4) == 0.0
+
+
+def test_normalize_steps_snaps_and_caps_awarded_points() -> None:
+    """EVAL-03: each parcel snaps to 0.50 and never exceeds its step maximum."""
+    steps = [
+        StepFeedback(
+            step=1, title="Etapa um", maximum_points=0.5, awarded_points=0.37, rationale="Parcial."
+        ),
+        StepFeedback(
+            step=2,
+            title="Etapa dois",
+            maximum_points=1.5,
+            awarded_points=1.25,
+            rationale="Parcial.",
+        ),
+        StepFeedback(
+            step=3, title="Etapa três", maximum_points=0.5, awarded_points=0.8, rationale="Acima."
+        ),
+    ]
+
+    normalized = normalize_steps(steps)
+
+    assert [step.awarded_points for step in normalized] == [0.5, 1.0, 0.5]
+    assert [step.maximum_points for step in normalized] == [0.5, 1.5, 0.5]
+    assert compute_score(normalized) == 2.0
+
+
 def test_build_empty_question_result_yields_zero_score_and_pt_br_feedback() -> None:
     """Edge: an empty response yields a zero-score result with a pt-BR rationale."""
     result = build_empty_question_result("3", KeySource.AI_DERIVED, 2.5)
@@ -764,7 +816,7 @@ async def test_grade_questions_without_key_passes_the_derived_answer_through() -
 
 
 async def test_grade_questions_computes_the_score_locally_from_steps() -> None:
-    """EVAL-03: the per-question score is the local sum of awarded points."""
+    """EVAL-03: the per-question score is the local sum of snapped awarded points."""
     settings = Settings(stem_grader_model="grader-model")
     client, _ = _gateway(_grading(0.5, 1.25))
 
@@ -777,8 +829,27 @@ async def test_grade_questions_computes_the_score_locally_from_steps() -> None:
         settings=settings,
     )
 
-    assert evaluation.questions[0].score == 1.75
+    # 0.5 snaps to 0.5 and 1.25 snaps to 1.0, so the question score is 1.5.
+    assert evaluation.questions[0].score == 1.5
     assert evaluation.questions[0].max_score == 4.0
+    assert [step.awarded_points for step in evaluation.questions[0].steps] == [0.5, 1.0]
+
+
+async def test_grade_questions_caps_the_score_at_the_question_maximum() -> None:
+    """EVAL-03: a model over-awarding beyond the maximum is clamped to it."""
+    settings = Settings(stem_grader_model="grader-model")
+    client, _ = _gateway(_grading(1.5, 1.5))
+
+    evaluation = await grade_questions(
+        questions=[_question(max_score=2.0)],
+        enunciado=_enunciado(),
+        student_image_data_urls=[],
+        answer_key_image_data_urls=None,
+        client=client,
+        settings=settings,
+    )
+
+    assert evaluation.questions[0].score == 2.0
 
 
 async def test_grade_questions_aggregates_the_totals() -> None:
