@@ -462,6 +462,55 @@ def test_detect_questions_stops_at_answer_boundary() -> None:
     ]
 
 
+def test_detect_questions_stops_at_dashed_answer_boundary() -> None:
+    """TRSC-07/AD-011: the ``— RESOLUÇÃO E RESPOSTA —`` rule is framed by dashes.
+
+    The Vunesp answer sheet prints the boundary rule with em-dashes on each side.
+    Detection must still stop there, otherwise the student's re-labeled ``a)``/``b)``
+    answer items inherit the question number and duplicate the printed labels.
+    """
+    transcription = _transcription(
+        "Leia o trecho inicial para responder às questões 31 e 32.",
+        "31.",
+        "a) Item do enunciado a.",
+        "b) Item do enunciado b.",
+        "— RESOLUÇÃO E RESPOSTA —",
+        "a) Resposta do aluno a.",
+        "b) Resposta do aluno b.",
+    )
+
+    questions = detect_questions(transcription)
+
+    assert [question.label for question in questions] == ["31a", "31b"]
+    assert [question.texto for question in questions] == [
+        "Leia o trecho inicial para responder às questões 31 e 32.\na) Item do enunciado a.",
+        "b) Item do enunciado b.",
+    ]
+
+
+def test_match_sections_maps_answer_items_after_dashed_boundary() -> None:
+    """TRSC-09: a dashed ``— RESOLUÇÃO E RESPOSTA —`` boundary also maps answers."""
+    transcription = _transcription(
+        "Questão 01",
+        "a) Item do enunciado a.",
+        "b) Item do enunciado b.",
+        "— RESOLUÇÃO E RESPOSTA —",
+        "a) Resposta do aluno a.",
+        "b) Resposta do aluno b.",
+    )
+    questions = [
+        Question(label="1a", texto="Item a"),
+        Question(label="1b", texto="Item b"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {
+        "1a": "a) Resposta do aluno a.",
+        "1b": "b) Resposta do aluno b.",
+    }
+
+
 def test_match_sections_maps_answer_items_after_boundary() -> None:
     """TRSC-09: answer sections come after ``RESOLUÇÃO E RESPOSTA``, not before."""
     transcription = _transcription(

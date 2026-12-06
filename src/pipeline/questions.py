@@ -30,9 +30,11 @@ _QUESTION_HEADER_RE = re.compile(
 )
 
 # The answer boundary on a Vunesp answer sheet: the printed question ends and the
-# student's answer begins (``RASCUNHO`` / ``RESOLUÇÃO E RESPOSTA``).
+# student's answer begins (``RASCUNHO`` / ``RESOLUÇÃO E RESPOSTA``). The printed
+# rule is often framed by dashes (``— RESOLUÇÃO E RESPOSTA —``), so leading
+# separator punctuation is ignored before the keyword.
 _ANSWER_BOUNDARY_RE = re.compile(
-    r"^(?:rascunho|resolu[cç][aã]o\s+e\s+respostas?)\b",
+    r"^[\s\-–—−‒•·]*\s*(?:rascunho|resolu[cç][aã]o\s+e\s+respostas?)\b",
     re.IGNORECASE,
 )
 
