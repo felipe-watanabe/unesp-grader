@@ -51,6 +51,7 @@ STATE_EMBEDDED = "embedded_statement"
 STATE_STATEMENT = "statement_transcription"
 STATE_STATEMENT_MODE = "statement_mode"
 STATE_STATEMENT_TEXT = "statement_text"
+STATE_TEXT_QUESTIONS = "text_questions"
 STATE_CONFIRMED = "confirmed_questions"
 STATE_ANSWER_KEY = "answer_key_transcription"
 STATE_EVALUATION = "evaluation_response"
@@ -205,11 +206,12 @@ def _render_statement_step(client: ApiClient) -> None:
     if mode == STATEMENT_TEXT:
         st.text_area("Digite o enunciado", key=STATE_STATEMENT_TEXT, height=160)
         text = str(st.session_state.get(STATE_STATEMENT_TEXT, "")).strip()
-        if text:
-            st.session_state[STATE_CONFIRMED] = [DetectedQuestion(label="1", texto=text)]
-        else:
+        if not text:
             st.session_state[STATE_CONFIRMED] = []
             st.warning("Digite o enunciado para continuar.")
+            return
+        questions = _detect_text_questions(client, text)
+        _render_question_checklist(questions, key_prefix="question_confirm_text")
         return
 
     if mode == STATEMENT_FILE:
@@ -285,6 +287,30 @@ def _on_embedded_change() -> None:
         st.session_state[STATE_STATEMENT_MODE] = STATEMENT_EMBEDDED
     elif st.session_state.get(STATE_STATEMENT_MODE) == STATEMENT_EMBEDDED:
         st.session_state[STATE_STATEMENT_MODE] = STATEMENT_TEXT
+
+
+def _detect_text_questions(client: ApiClient, text: str) -> list[DetectedQuestion]:
+    """Detect typed-statement subitems, caching the result by the raw text."""
+    cached = st.session_state.get(STATE_TEXT_QUESTIONS)
+    if isinstance(cached, tuple) and cached[0] == text:
+        cached_questions = cached[1]
+        if isinstance(cached_questions, list):
+            return cached_questions
+
+    try:
+        questions = client.detect_questions(text)
+    except ApiError:
+        # Keep the typed mode working while the loopback server is unreachable.
+        questions = [DetectedQuestion(label="1", texto=text)]
+
+    if len(questions) == 1 and questions[0].label == "":
+        question = questions[0]
+        questions = [
+            DetectedQuestion(label="1", texto=question.texto, enunciado=question.enunciado)
+        ]
+
+    st.session_state[STATE_TEXT_QUESTIONS] = (text, questions)
+    return questions
 
 
 def _statement_from_state() -> TranscriptionResponse | None:
