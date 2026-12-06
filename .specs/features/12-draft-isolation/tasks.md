@@ -191,10 +191,10 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `transcribe(*, document_type, files, ignore_drafts=False)` adds the form field
-- [ ] Unit tests written in `tests/test_ui_api_client.py` asserting the field is present when set and absent when omitted
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
-- [ ] Test count: >= 2 test cases declared (no silent deletions)
+- [x] `transcribe(*, document_type, files, ignore_drafts=False)` adds the form field
+- [x] Unit tests written in `tests/test_ui_api_client.py` asserting the field is present when set and absent when omitted
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
+- [x] Test count: >= 2 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile

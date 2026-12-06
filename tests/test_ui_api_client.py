@@ -226,6 +226,55 @@ def test_transcribe_response_builds_multipart_request() -> None:
     client.close()
 
 
+def test_transcribe_ignore_drafts_true_sends_the_form_field() -> None:
+    """DRFT-02: enabling ignore-drafts sends the ``ignore_drafts=true`` form field."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=_transcription_body(document_type="response"))
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.transcribe(
+        document_type="response",
+        files=[("resposta.pdf", b"%PDF-conteudo", "application/pdf")],
+        ignore_drafts=True,
+    )
+
+    body = seen[0].read()
+    assert b'name="ignore_drafts"' in body
+    assert b"\r\n\r\ntrue\r\n" in body
+    client.close()
+
+
+def test_transcribe_without_ignore_drafts_omits_the_form_field() -> None:
+    """DRFT-02: the default transcription body carries no ``ignore_drafts`` field."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=_transcription_body(document_type="response"))
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    client.transcribe(
+        document_type="response",
+        files=[("resposta.pdf", b"%PDF-conteudo", "application/pdf")],
+    )
+
+    body = seen[0].read()
+    assert b'name="document_type"' in body
+    assert b'name="ignore_drafts"' not in body
+    client.close()
+
+
 def test_transcribe_two_files_builds_two_ordered_files_parts() -> None:
     """UI-03: multi-file upload sends two ``files`` parts in upload order."""
     seen: list[httpx.Request] = []

@@ -121,11 +121,20 @@ class ApiClient:
         response = self._request("GET", "/health")
         return HealthInfo.from_dict(response.json())
 
-    def transcribe(self, *, document_type: str, files: list[FilePayload]) -> TranscriptionResponse:
+    def transcribe(
+        self,
+        *,
+        document_type: str,
+        files: list[FilePayload],
+        ignore_drafts: bool = False,
+    ) -> TranscriptionResponse:
+        data = {"document_type": document_type}
+        if ignore_drafts:
+            data["ignore_drafts"] = "true"
         response = self._request(
             "POST",
             "/transcribe",
-            data={"document_type": document_type},
+            data=data,
             files=[("files", (name, content, mime)) for name, content, mime in files],
         )
         return TranscriptionResponse.from_dict(response.json())
