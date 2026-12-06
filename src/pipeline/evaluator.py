@@ -313,6 +313,44 @@ def resolve_key_source(answer_key_section: str | None) -> KeySource:
     return KeySource.AI_DERIVED
 
 
+HALF_POINT = 0.5
+"""The Vunesp grading increment: every awarded score is a multiple of 0.50."""
+
+SNAP_THRESHOLD = 0.3
+"""Fractional remainder below a half point that rounds down instead of up."""
+
+
+def snap_to_half_point(value: float) -> float:
+    """Snap a non-negative score to the nearest half point.
+
+    The fractional part relative to the half-point grid decides: a remainder below
+    ``SNAP_THRESHOLD`` (0.30) rounds down to the lower half point, otherwise up.
+    Scores are scaled to integer hundredths so the 0.30 boundary is exact despite
+    binary floating-point representation.
+    """
+    if value <= 0:
+        return 0.0
+    hundredths = round(value * 100)
+    lower = (hundredths // 50) * 50
+    if (hundredths - lower) < 30:
+        return lower / 100
+    return (lower + 50) / 100
+
+
+def normalize_steps(steps: list[StepFeedback]) -> list[StepFeedback]:
+    """Snap each step's awarded points to the half-point grid, capped at its maximum.
+
+    Both the per-step parcels and the resulting question total land on the Vunesp
+    0.50 increment, and no parcel exceeds its own step's maximum.
+    """
+    normalized: list[StepFeedback] = []
+    for step in steps:
+        snapped = snap_to_half_point(max(0.0, step.awarded_points))
+        awarded = min(snapped, max(0.0, step.maximum_points))
+        normalized.append(step.model_copy(update={"awarded_points": awarded}))
+    return normalized
+
+
 def compute_score(steps: list[StepFeedback]) -> float:
     """Sum the awarded points locally instead of trusting a model-supplied score."""
     return sum(step.awarded_points for step in steps)
@@ -382,14 +420,15 @@ async def grade_questions(
             response_model=QuestionGradingResponse,
             supports_structured_outputs=supports_structured_outputs,
         )
+        steps = normalize_steps(grading.steps)
         results.append(
             QuestionResult(
                 label=question.label,
                 key_source=key_source,
                 derived_answer=grading.derived_answer,
-                score=compute_score(grading.steps),
+                score=min(compute_score(steps), question.max_score),
                 max_score=question.max_score,
-                steps=grading.steps,
+                steps=steps,
                 feedback=grading.feedback,
             )
         )
