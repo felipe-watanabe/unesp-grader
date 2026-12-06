@@ -148,8 +148,9 @@ def _split_sections(
     An answer boundary (``RASCUNHO``/``RESOLUÇÃO E RESPOSTA``) separates the printed
     question from the student's answer. When ``stop_at_boundary`` is set, the split
     stops there (used to detect questions from the printed statement); otherwise the
-    boundary just flushes the current item while keeping the header prefix, so the
-    answer items still inherit the question number (used to match answer sections).
+    boundary discards the printed sections already accumulated while keeping the
+    header prefix, so the answer items still inherit the question number (used to
+    match answer sections).
 
     Returns ``(sections, enunciados)``: ``sections`` is the ordered ``(label, text)``
     list, and ``enunciados`` maps each parent label to its shared statement text.
@@ -197,6 +198,11 @@ def _split_sections(
             in_literal_question = False
             if stop_at_boundary:
                 break
+            # Discard the printed question items accumulated before the boundary
+            # so only the student's answer sections remain. Keep ``prefix`` so the
+            # answer's ``a)`` still inherits the question number.
+            sections.clear()
+            enunciados.clear()
             continue
 
         if kind == "question":

@@ -571,6 +571,26 @@ def test_match_sections_maps_answer_items_after_boundary() -> None:
     }
 
 
+def test_match_sections_only_answered_subitem_omits_unanswered() -> None:
+    """TRSC-09: printed sub-items before the boundary are not student answers."""
+    transcription = _transcription(
+        "Questão 16",
+        "a) Item do enunciado a.",
+        "b) Item do enunciado b.",
+        "RESOLUÇÃO E RESPOSTA",
+        "a) Resposta do aluno a.",
+    )
+    questions = [
+        Question(label="16a", texto="Item a"),
+        Question(label="16b", texto="Item b"),
+    ]
+
+    sections = match_sections(transcription, questions)
+
+    assert sections == {"16a": "a) Resposta do aluno a."}
+    assert "16b" not in sections
+
+
 def test_match_sections_maps_resolucao_header() -> None:
     """TRSC-09: a ``Resolução N`` answer-key header maps to the question labels."""
     transcription = _transcription(
