@@ -159,6 +159,9 @@ def _render_response_step(client: ApiClient) -> None:
     )
     files = _file_payloads(uploaded) if uploaded else []
 
+    # TODO: let the user reorder the uploaded pages manually (drag or up/down)
+    # before transcribing. Applies to the response, statement, and answer_key
+    # uploaders, which today rely only on the order Streamlit hands over.
     if st.button("Transcrever", key="transcribe_response", disabled=not files):
         response = _call(lambda: client.transcribe(document_type="response", files=files))
         if response is not None:
@@ -614,6 +617,10 @@ def _edited_lines(edited: Any) -> list[Line]:
 
 def _file_payloads(uploaded: list[Any]) -> list[FilePayload]:
     """Convert Streamlit uploads into ``(filename, bytes, mime)`` payloads."""
+    # TODO: natural-sort the payloads by filename (numeric-aware) so multi-select
+    # uploads keep their reading order ("pagina-2" before "pagina-10"). The OS
+    # file picker returns a multi-select alphabetically, and the true click order
+    # is not recoverable from the browser, so filename order is the best proxy.
     payloads: list[FilePayload] = []
     for item in uploaded:
         payloads.append(
