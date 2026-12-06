@@ -179,5 +179,18 @@ Per-question section, with these pt-BR headings:
 Formatting rules:
 
 - Scores use one decimal with a pt-BR comma (e.g. `7,5 / 10,0`).
-- For Markdown, escape Markdown control characters in arbitrary text; for PDF, replace characters outside Latin-1 with `?`.
-- PDF has a deterministic creation date and 15 mm margins; the LGPD note is small (9 pt).
+- For Markdown, escape Markdown control characters in arbitrary text.
+- The PDF-specific rules are applied by the rendering script (see below): characters outside Latin-1 become `?`, the creation date is deterministic, margins are 15 mm, and the LGPD note is 9 pt.
+
+### PDF export
+
+Write the report above to `relatorio_correcao.md`, then render it with the bundled script:
+
+```text
+python .opencode/skills/unesp-grader/gerar_pdf.py relatorio_correcao.md -o relatorio_correcao.pdf
+```
+
+- The positional argument is the Markdown report; `-o`/`--output` is optional and defaults to the input path with a `.pdf` extension.
+- Use the project environment (`uv run python ...` when `python` is not on `PATH`). The script depends on `fpdf2`, already declared in `pyproject.toml`.
+- Pass the Stage 4 Markdown unmodified. The script understands `#`/`##`/`###` headings, `>` blockquotes, `**bold**`, `*italic*`, numbered steps, three-space continuation lines, and the backslash escapes emitted for arbitrary text.
+- Do not hand-sanitize characters or hand-escape text for the PDF: the script performs the Latin-1 fallback, sets the 15 mm margins, renders the LGPD note at 9 pt, and fixes the creation date for a reproducible file.
