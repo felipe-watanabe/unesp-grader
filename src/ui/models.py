@@ -261,6 +261,7 @@ class Transcription:
     linhas: list[Line]
     total_linhas_validas: int
     observacoes_visuais: list[str]
+    caixa_isolada: bool | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Transcription:
@@ -268,6 +269,7 @@ class Transcription:
             linhas=[Line.from_dict(item) for item in data["linhas"]],
             total_linhas_validas=data["total_linhas_validas"],
             observacoes_visuais=list(data["observacoes_visuais"]),
+            caixa_isolada=data.get("caixa_isolada"),
         )
 
     def to_dict(self) -> dict[str, Any]:

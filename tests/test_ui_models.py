@@ -77,7 +77,49 @@ def test_transcription_round_trips_nested_lines() -> None:
         ],
         "total_linhas_validas": 2,
         "observacoes_visuais": ["rasura na linha 1"],
+        "caixa_isolada": None,
     }
+
+
+def test_transcription_parses_caixa_isolada_true() -> None:
+    """DRFT-06: the wire model parses a successful box isolation (``True``)."""
+    transcription = Transcription.from_dict(
+        {
+            "linhas": [{"numero": 1, "texto": "linha"}],
+            "total_linhas_validas": 1,
+            "observacoes_visuais": [],
+            "caixa_isolada": True,
+        }
+    )
+
+    assert transcription.caixa_isolada is True
+
+
+def test_transcription_parses_caixa_isolada_false() -> None:
+    """DRFT-06: the wire model parses a failed box isolation (``False``)."""
+    transcription = Transcription.from_dict(
+        {
+            "linhas": [{"numero": 1, "texto": "linha"}],
+            "total_linhas_validas": 1,
+            "observacoes_visuais": [],
+            "caixa_isolada": False,
+        }
+    )
+
+    assert transcription.caixa_isolada is False
+
+
+def test_transcription_defaults_caixa_isolada_to_none_when_absent() -> None:
+    """DRFT-06: a payload without the field parses ``caixa_isolada`` as ``None``."""
+    transcription = Transcription.from_dict(
+        {
+            "linhas": [{"numero": 1, "texto": "linha"}],
+            "total_linhas_validas": 1,
+            "observacoes_visuais": [],
+        }
+    )
+
+    assert transcription.caixa_isolada is None
 
 
 def test_detected_question_parses_label_and_texto() -> None:
@@ -376,6 +418,7 @@ def test_evaluation_request_to_dict_emits_full_envelope_with_nulls() -> None:
             "linhas": [{"numero": 1, "texto": "resposta"}],
             "total_linhas_validas": 1,
             "observacoes_visuais": [],
+            "caixa_isolada": None,
         },
         "answer_key_transcription": None,
         "questions": [{"label": "1", "statement": "Enunciado.", "max_score": 4.0, "enunciado": ""}],

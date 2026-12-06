@@ -219,11 +219,11 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `Transcription.caixa_isolada: bool | None = None` added and parsed in `from_dict`
-- [ ] Unit tests written in `tests/test_ui_models.py` for True/False/None parsing
-- [ ] Existing `test_transcription_round_trips_nested_lines` and `test_evaluation_request_to_dict_emits_full_envelope_with_nulls` updated to include `caixa_isolada` in the expected dicts (they assert exact `to_dict()` equality)
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
-- [ ] Test count: >= 2 test cases declared (no silent deletions)
+- [x] `Transcription.caixa_isolada: bool | None = None` added and parsed in `from_dict`
+- [x] Unit tests written in `tests/test_ui_models.py` for True/False/None parsing
+- [x] Existing `test_transcription_round_trips_nested_lines` and `test_evaluation_request_to_dict_emits_full_envelope_with_nulls` updated to include `caixa_isolada` in the expected dicts (they assert exact `to_dict()` equality)
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
+- [x] Test count: >= 2 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
