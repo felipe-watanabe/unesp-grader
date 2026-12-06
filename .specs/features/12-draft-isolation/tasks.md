@@ -299,8 +299,8 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `test-full` command exits 0: `pytest -q -m integration`
-- [ ] Executed count matches the sum of integration tests authored (no deletions, no skips)
+- [x] `test-full` command exits 0: `pytest -q -m integration` (77 passed, 430 deselected)
+- [x] Executed count matches the sum of integration tests authored (no deletions, no skips)
 
 **Tests**: run-only
 **Gate**: test-full
