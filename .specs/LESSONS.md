@@ -74,6 +74,12 @@ Seen once or not yet corroborated. Tracked, not trusted.
 - evidence: src/core/logging.py:44 (src/core/logging.py)
 - last seen: 2026-12-04T15:42:07Z
 
+### L-011 - Pin the exact pt-BR wording of user-facing notices in the spec so tests can assert it verbatim
+- signal: `spec_precision_gap` · recurrence: 1 feature(s) · scope: `ui-notices` · harmful: 0
+- features: 12-draft-isolation
+- evidence: DRFT-06 (src/ui/app.py:184,256-258) (ui-notices)
+- last seen: 2026-12-06T18:35:33Z
+
 ## Quarantined (failed when applied - ignore)
 
 A confirmed lesson that recurred alongside failure. Kept for the maintainer to review.

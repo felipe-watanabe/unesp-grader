@@ -3,7 +3,7 @@
   "promote_threshold": 2,
   "window_days": 45,
   "quarantine_threshold": 2,
-  "next_id": 11,
+  "next_id": 12,
   "lessons": [
     {
       "id": "L-001",
@@ -184,6 +184,24 @@
       ],
       "created": "2026-12-04T15:42:07Z",
       "last_seen": "2026-12-04T15:42:07Z"
+    },
+    {
+      "id": "L-011",
+      "key": "spec_precision_gap::pin the exact pt br wording of user facing notices in the spec so tests can assert it verbatim",
+      "text": "Pin the exact pt-BR wording of user-facing notices in the spec so tests can assert it verbatim",
+      "signal": "spec_precision_gap",
+      "scope": "ui-notices",
+      "status": "candidate",
+      "features": [
+        "12-draft-isolation"
+      ],
+      "recurrence": 1,
+      "harmful": 0,
+      "evidence": [
+        "DRFT-06 (src/ui/app.py:184,256-258) (ui-notices)"
+      ],
+      "created": "2026-12-06T18:35:33Z",
+      "last_seen": "2026-12-06T18:35:33Z"
     }
   ]
 }
