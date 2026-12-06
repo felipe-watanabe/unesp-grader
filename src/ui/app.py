@@ -178,6 +178,13 @@ def _render_response_step(client: ApiClient) -> None:
         if response is not None:
             st.session_state[STATE_RESPONSE] = response
             st.session_state[STATE_RESPONSE_FILES] = files
+            # A new response invalidates the previously supplied statement,
+            # its confirmed questions, and the answer key: grading against them
+            # would silently drop the student's answers.
+            st.session_state[STATE_STATEMENT] = None
+            st.session_state[STATE_CONFIRMED] = []
+            st.session_state[STATE_ANSWER_KEY] = None
+            st.session_state.pop(STATE_TEXT_QUESTIONS, None)
             st.session_state.pop(STATE_EVALUATION, None)
 
     stored_response = _response_from_state()
