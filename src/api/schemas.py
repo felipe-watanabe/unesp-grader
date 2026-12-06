@@ -36,6 +36,12 @@ class TranscriptionResponse(BaseModel):
     questions: list[Question] | None = None
 
 
+class DetectQuestionsRequest(BaseModel):
+    """The raw typed statement text whose questions are to be detected."""
+
+    text: str
+
+
 class ConfirmedQuestion(BaseModel):
     """One confirmed question with its label, statement text, and maximum score."""
 
