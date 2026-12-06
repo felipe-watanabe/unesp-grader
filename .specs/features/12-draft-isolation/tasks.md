@@ -162,11 +162,11 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `transcribe(..., ignore_drafts: Annotated[bool, Form()] = False, ...)` accepts the flag
-- [ ] The flag reaches `run_transcription(...)` and `cache_key_for(...)`
-- [ ] Integration tests written in `tests/test_api_routes_transcribe.py` covering the default and the forwarded flag
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; tests compile, not executed)
-- [ ] Test count: >= 2 test cases declared (no silent deletions)
+- [x] `transcribe(..., ignore_drafts: Annotated[bool, Form()] = False, ...)` accepts the flag
+- [x] The flag reaches `run_transcription(...)` and `cache_key_for(...)`
+- [x] Integration tests written in `tests/test_api_routes_transcribe.py` covering the default and the forwarded flag
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; tests compile, not executed)
+- [x] Test count: >= 2 test cases declared (no silent deletions)
 
 **Tests**: integration
 **Gate**: build

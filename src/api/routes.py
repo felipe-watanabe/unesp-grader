@@ -118,6 +118,7 @@ async def transcribe(
     request: Request,
     files: Annotated[list[UploadFile], File()],
     document_type: Annotated[str, Form()],
+    ignore_drafts: Annotated[bool, Form()] = False,
 ) -> TranscriptionResponse:
     """Transcribe one or more uploaded files into a stored logical document."""
     if document_type not in {"response", "statement", "answer_key"}:
@@ -156,6 +157,7 @@ async def transcribe(
         key_hasher.hexdigest(),
         resolve_ocr_model(settings),
         PREPROCESSOR_VERSION,
+        ignore_drafts=ignore_drafts,
     )
     transcription = await repository.get_cached_transcription(cache_key)
     if transcription is None:
@@ -163,6 +165,7 @@ async def transcribe(
             enhanced_urls,
             client=client,
             settings=settings,
+            ignore_drafts=ignore_drafts,
         )
         await repository.put_cached_transcription(cache_key, transcription)
 

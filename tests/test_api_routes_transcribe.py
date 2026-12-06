@@ -28,6 +28,7 @@ class FakeTranscribeClient:
 
     def __init__(self) -> None:
         self.calls = 0
+        self.last_messages: Any = None
 
     async def complete(
         self,
@@ -38,6 +39,7 @@ class FakeTranscribeClient:
         supports_structured_outputs: bool = False,
     ) -> Transcription:
         self.calls += 1
+        self.last_messages = messages
         return Transcription(
             linhas=[TranscriptionLine(numero=1, texto=f"{self.calls}. Questão {self.calls}")],
             total_linhas_validas=1,
@@ -183,6 +185,56 @@ def test_second_identical_upload_hits_the_cache(
     assert second.status_code == 200
     assert first.json()["transcription"] == second.json()["transcription"]
     assert fake_client.calls == 1
+
+
+def test_ignore_drafts_flag_forwards_the_rule_to_the_transcriber(
+    client: TestClient, fake_client: FakeTranscribeClient
+) -> None:
+    """DRFT-02: ignore_drafts=true adds the draft rule and reports caixa_isolada."""
+    response = client.post(
+        "/api/v1/transcribe",
+        files=_files(("resposta.png", _png_bytes(), "image/png")),
+        data={"document_type": "response", "ignore_drafts": "true"},
+    )
+
+    assert response.status_code == 200
+    system_content = fake_client.last_messages[0]["content"]
+    assert "caixa_isolada" in system_content
+    assert response.json()["transcription"]["caixa_isolada"] is False
+
+
+def test_default_request_omits_the_draft_rule(
+    client: TestClient, fake_client: FakeTranscribeClient
+) -> None:
+    """DRFT-02: the default request keeps the current full-page transcription."""
+    response = client.post(
+        "/api/v1/transcribe",
+        files=_files(("resposta.png", _png_bytes(), "image/png")),
+        data={"document_type": "response"},
+    )
+
+    assert response.status_code == 200
+    system_content = fake_client.last_messages[0]["content"]
+    assert "caixa_isolada" not in system_content
+    assert response.json()["transcription"]["caixa_isolada"] is None
+
+
+def test_draft_flag_does_not_share_the_cache_key(
+    client: TestClient, fake_client: FakeTranscribeClient
+) -> None:
+    """DRFT-02 edge: the same image with different flags is transcribed twice."""
+    files = _files(("resposta.png", _png_bytes(), "image/png"))
+
+    default = client.post("/api/v1/transcribe", files=files, data={"document_type": "response"})
+    filtered = client.post(
+        "/api/v1/transcribe",
+        files=files,
+        data={"document_type": "response", "ignore_drafts": "true"},
+    )
+
+    assert default.status_code == 200
+    assert filtered.status_code == 200
+    assert fake_client.calls == 2
 
 
 def test_undecodable_upload_is_rejected(client: TestClient) -> None:
