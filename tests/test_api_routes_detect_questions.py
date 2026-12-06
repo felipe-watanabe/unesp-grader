@@ -36,7 +36,7 @@ def test_enumerated_text_splits_into_labeled_questions(client: TestClient) -> No
 
 
 def test_plain_text_returns_one_unlabeled_question(client: TestClient) -> None:
-    """TXT-05 edge: text without enumeration yields a single unlabeled question."""
+    """TXT-02 edge: text without enumeration yields a single unlabeled question."""
     response = client.post("/api/v1/detect-questions", json={"text": "sem enumeração"})
 
     assert response.status_code == 200

@@ -183,7 +183,7 @@ def test_detect_questions_from_text_labels_subitems_under_header() -> None:
 
 
 def test_detect_questions_from_text_without_enumeration_returns_single_unlabeled() -> None:
-    """TXT-01 edge case: plain text yields a single unlabeled question."""
+    """TXT-02 edge case: plain text yields a single unlabeled question."""
     text = "Este enunciado não tem enumeração."
 
     questions = detect_questions_from_text(text)
@@ -194,7 +194,7 @@ def test_detect_questions_from_text_without_enumeration_returns_single_unlabeled
 
 
 def test_detect_questions_from_text_empty_and_whitespace_return_empty() -> None:
-    """TXT-05 edge case: empty and whitespace-only text have no questions."""
+    """TXT-04 edge case: empty and whitespace-only text have no questions."""
     assert detect_questions_from_text("") == []
     assert detect_questions_from_text("   \n\t\n  ") == []
 
