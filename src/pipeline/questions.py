@@ -296,6 +296,21 @@ def detect_questions(transcription: Transcription) -> list[Question]:
     return []
 
 
+def detect_questions_from_text(text: str) -> list[Question]:
+    """Detect questions in a raw typed statement, splitting it into lines first.
+
+    Whitespace-only lines are dropped so blank or whitespace-only input yields no
+    questions. The synthetic transcription mirrors the OCR shape and delegates to
+    :func:`detect_questions` unchanged.
+    """
+    textos = [line for line in text.splitlines() if line.strip()]
+    linhas = [
+        TranscriptionLine(numero=index, texto=texto)
+        for index, texto in enumerate(textos, start=1)
+    ]
+    return detect_questions(Transcription(linhas=linhas, total_linhas_validas=len(linhas)))
+
+
 def match_sections(
     transcription: Transcription,
     questions: list[Question],

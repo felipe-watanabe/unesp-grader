@@ -5,6 +5,7 @@ from __future__ import annotations
 from src.pipeline.questions import (
     Question,
     detect_questions,
+    detect_questions_from_text,
     match_sections,
     parse_enumeration,
     parse_question_header,
@@ -161,6 +162,41 @@ def test_detect_questions_empty_transcription_returns_empty_list() -> None:
     transcription = Transcription(linhas=[], total_linhas_validas=0)
 
     assert detect_questions(transcription) == []
+
+
+def test_detect_questions_from_text_splits_numeric_lines() -> None:
+    """TXT-01: numeric enumerations in raw text split into labeled questions."""
+    text = "1. Resolva a equação.\n2. Calcule a área."
+
+    questions = detect_questions_from_text(text)
+
+    assert [question.label for question in questions] == ["1", "2"]
+
+
+def test_detect_questions_from_text_labels_subitems_under_header() -> None:
+    """TXT-01: a header plus alphabetic items yields combined labels ``1a``/``1b``."""
+    text = "Questão 1\na) Primeiro item.\nb) Segundo item."
+
+    questions = detect_questions_from_text(text)
+
+    assert [question.label for question in questions] == ["1a", "1b"]
+
+
+def test_detect_questions_from_text_without_enumeration_returns_single_unlabeled() -> None:
+    """TXT-01 edge case: plain text yields a single unlabeled question."""
+    text = "Este enunciado não tem enumeração."
+
+    questions = detect_questions_from_text(text)
+
+    assert len(questions) == 1
+    assert questions[0].label == ""
+    assert questions[0].texto == text
+
+
+def test_detect_questions_from_text_empty_and_whitespace_return_empty() -> None:
+    """TXT-05 edge case: empty and whitespace-only text have no questions."""
+    assert detect_questions_from_text("") == []
+    assert detect_questions_from_text("   \n\t\n  ") == []
 
 
 def test_match_sections_maps_numeric_paren_labels() -> None:
