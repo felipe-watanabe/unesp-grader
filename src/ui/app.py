@@ -46,6 +46,7 @@ STATEMENT_EMBEDDED = "Já está na resposta"
 
 STATE_RESPONSE = "response_transcription"
 STATE_RESPONSE_FILES = "response_files_payload"
+STATE_IGNORE_DRAFTS = "ignore_drafts"
 STATE_EMBEDDED = "embedded_statement"
 STATE_STATEMENT = "statement_transcription"
 STATE_STATEMENT_MODE = "statement_mode"
@@ -162,12 +163,25 @@ def _render_response_step(client: ApiClient) -> None:
     # TODO: let the user reorder the uploaded pages manually (drag or up/down)
     # before transcribing. Applies to the response, statement, and answer_key
     # uploaders, which today rely only on the order Streamlit hands over.
+    ignore_drafts = st.checkbox(
+        "Ignorar rascunhos (fora da caixa de resposta)",
+        value=True,
+        key=STATE_IGNORE_DRAFTS,
+    )
     if st.button("Transcrever", key="transcribe_response", disabled=not files):
-        response = _call(lambda: client.transcribe(document_type="response", files=files))
+        response = _call(
+            lambda: client.transcribe(
+                document_type="response", files=files, ignore_drafts=ignore_drafts
+            )
+        )
         if response is not None:
             st.session_state[STATE_RESPONSE] = response
             st.session_state[STATE_RESPONSE_FILES] = files
             st.session_state.pop(STATE_EVALUATION, None)
+
+    stored_response = _response_from_state()
+    if stored_response is not None and stored_response.transcription.caixa_isolada is False:
+        st.warning("Não foi possível isolar a caixa de resposta; transcrevendo a página inteira.")
 
     if _response_from_state() is not None:
         st.checkbox(
@@ -207,7 +221,11 @@ def _render_statement_step(client: ApiClient) -> None:
         )
         files = _file_payloads(uploaded) if uploaded else []
         if st.button("Transcrever enunciado", key="transcribe_statement", disabled=not files):
-            statement = _call(lambda: client.transcribe(document_type="statement", files=files))
+            statement = _call(
+                lambda: client.transcribe(
+                    document_type="statement", files=files, ignore_drafts=False
+                )
+            )
             if statement is not None:
                 st.session_state[STATE_STATEMENT] = statement
                 st.session_state.pop(STATE_EVALUATION, None)
@@ -223,10 +241,21 @@ def _render_statement_step(client: ApiClient) -> None:
             st.session_state[STATE_CONFIRMED] = []
             return
         if st.button("Detectar questões na resposta", key="detect_embedded_statement"):
-            statement = _call(lambda: client.transcribe(document_type="statement", files=files))
+            statement = _call(
+                lambda: client.transcribe(
+                    document_type="statement",
+                    files=files,
+                    ignore_drafts=st.session_state.get(STATE_IGNORE_DRAFTS, True),
+                )
+            )
             if statement is not None:
                 st.session_state[STATE_STATEMENT] = statement
                 st.session_state.pop(STATE_EVALUATION, None)
+                if statement.transcription.caixa_isolada is False:
+                    st.warning(
+                        "Não foi possível isolar a caixa de resposta; "
+                        "transcrevendo a página inteira."
+                    )
 
     statement = _statement_from_state()
     if statement is None:
@@ -303,7 +332,9 @@ def _render_answer_key_step(client: ApiClient) -> None:
     )
     files = _file_payloads(uploaded) if uploaded else []
     if st.button("Transcrever espelho", key="transcribe_answer_key", disabled=not files):
-        answer_key = _call(lambda: client.transcribe(document_type="answer_key", files=files))
+        answer_key = _call(
+            lambda: client.transcribe(document_type="answer_key", files=files, ignore_drafts=False)
+        )
         if answer_key is not None:
             st.session_state[STATE_ANSWER_KEY] = answer_key
             st.session_state.pop(STATE_EVALUATION, None)

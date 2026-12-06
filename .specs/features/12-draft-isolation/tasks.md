@@ -248,12 +248,12 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] Checkbox "Ignorar rascunhos (fora da caixa de resposta)" added to the response step with `value=True`
-- [ ] The checkbox value is forwarded as `ignore_drafts` on the response transcribe and on the embedded "detectar questões" transcribe
-- [ ] `ignore_drafts=False` is passed on the uploaded statement (FILE) and answer key transcribe calls
-- [ ] A pt-BR warning is shown when the response or embedded-statement transcription reports `caixa_isolada is False`
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; no render tests authored - layer is `none`)
-- [ ] Test count: 0 new test cases (UI app layer is `none` per the matrix)
+- [x] Checkbox "Ignorar rascunhos (fora da caixa de resposta)" added to the response step with `value=True`
+- [x] The checkbox value is forwarded as `ignore_drafts` on the response transcribe and on the embedded "detectar questões" transcribe
+- [x] `ignore_drafts=False` is passed on the uploaded statement (FILE) and answer key transcribe calls
+- [x] A pt-BR warning is shown when the response or embedded-statement transcription reports `caixa_isolada is False`
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; no render tests authored - layer is `none`)
+- [x] Test count: 0 new test cases (UI app layer is `none` per the matrix)
 
 **Tests**: none
 **Gate**: build
