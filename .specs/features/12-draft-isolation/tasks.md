@@ -321,8 +321,8 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `test-all` command exits 0: `pytest -q && ruff check . && ruff format --check .`
-- [ ] Executed count = total authored across all dev tasks; every skip justified
+- [x] `test-all` command exits 0: `pytest -q && ruff check . && ruff format --check .` (507 passed; 63 files formatted)
+- [x] Executed count = total authored across all dev tasks; every skip justified (507 executed = 507 collected = 430 unit + 77 integration; 0 skipped)
 
 **Tests**: run-only
 **Gate**: test-all
