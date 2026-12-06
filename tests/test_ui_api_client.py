@@ -19,7 +19,13 @@ from src.ui.api_client import (
     generic_error_message,
     get_log_path,
 )
-from src.ui.models import ConfirmedQuestion, EvaluationRequest, Line, Transcription
+from src.ui.models import (
+    ConfirmedQuestion,
+    DetectedQuestion,
+    EvaluationRequest,
+    Line,
+    Transcription,
+)
 
 HEALTH_PAYLOAD = {
     "status": "ok",
@@ -413,6 +419,55 @@ def test_transcribe_4xx_raises_api_error_with_detail() -> None:
         )
 
     assert excinfo.value.message == "Documento inválido ou ilegível."
+    client.close()
+
+
+def test_detect_questions_posts_text_and_parses_questions() -> None:
+    """TXT-05: detection posts the typed text and parses the question list."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json=[
+                {"label": "1", "texto": "Questão 1.", "enunciado": "Enunciado."},
+                {"label": "2", "texto": "Questão 2.", "enunciado": ""},
+            ],
+        )
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    questions = client.detect_questions("1. Questão 1.\n2. Questão 2.")
+
+    assert len(seen) == 1
+    assert seen[0].method == "POST"
+    assert seen[0].url.path == "/api/v1/detect-questions"
+    assert json.loads(seen[0].read()) == {"text": "1. Questão 1.\n2. Questão 2."}
+    assert [question.label for question in questions] == ["1", "2"]
+    assert [question.texto for question in questions] == ["Questão 1.", "Questão 2."]
+    assert questions[0] == DetectedQuestion(label="1", texto="Questão 1.", enunciado="Enunciado.")
+    client.close()
+
+
+def test_detect_questions_non_2xx_raises_api_error_with_detail() -> None:
+    """TXT-05: a failed detection surfaces the backend pt-BR ``detail``."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(400, json={"detail": "Informe o texto do enunciado."})
+
+    client = ApiClient(
+        base_url="http://127.0.0.1:8000/api/v1",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ApiError) as excinfo:
+        client.detect_questions("")
+
+    assert excinfo.value.message == "Informe o texto do enunciado."
     client.close()
 
 

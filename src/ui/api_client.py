@@ -16,6 +16,7 @@ import httpx
 import platformdirs
 
 from src.ui.models import (
+    DetectedQuestion,
     EvaluationRequest,
     EvaluationResponse,
     Export,
@@ -138,6 +139,10 @@ class ApiClient:
             files=[("files", (name, content, mime)) for name, content, mime in files],
         )
         return TranscriptionResponse.from_dict(response.json())
+
+    def detect_questions(self, text: str) -> list[DetectedQuestion]:
+        response = self._request("POST", "/detect-questions", json={"text": text})
+        return [DetectedQuestion.from_dict(item) for item in response.json()]
 
     def evaluate(self, request: EvaluationRequest) -> EvaluationResponse:
         response = self._request("POST", "/evaluate", json=request.to_dict())
