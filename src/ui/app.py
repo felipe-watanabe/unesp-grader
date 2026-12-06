@@ -263,7 +263,10 @@ def _render_statement_step(client: ApiClient) -> None:
         st.info("Transcreva o enunciado para detectar as questões.")
         return
     _render_statement_preview(statement)
-    _render_question_checklist(statement)
+    _render_question_checklist(
+        list(statement.questions) if statement.questions else [],
+        key_prefix=f"question_confirm_{statement.document_id}",
+    )
 
 
 def _on_statement_mode_change() -> None:
@@ -296,8 +299,7 @@ def _render_statement_preview(statement: TranscriptionResponse) -> None:
             st.text(f"{line.numero}. {line.texto}")
 
 
-def _render_question_checklist(statement: TranscriptionResponse) -> None:
-    questions = list(statement.questions) if statement.questions else []
+def _render_question_checklist(questions: list[DetectedQuestion], *, key_prefix: str) -> None:
     if not questions:
         st.session_state[STATE_CONFIRMED] = []
         st.warning("Nenhuma questão foi detectada no enunciado.")
@@ -306,12 +308,12 @@ def _render_question_checklist(statement: TranscriptionResponse) -> None:
     st.markdown("**Questões detectadas**")
     st.caption("Marque as questões que devem ser corrigidas.")
     confirmed: list[DetectedQuestion] = []
-    for question in questions:
+    for index, question in enumerate(questions):
         with st.container(border=True):
             checked = st.checkbox(
                 f"Questão {question.label}",
                 value=True,
-                key=f"question_confirm_{statement.document_id}_{question.label}",
+                key=f"{key_prefix}_{index}",
             )
             st.text(question.texto)
         if checked:
