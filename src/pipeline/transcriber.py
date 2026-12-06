@@ -55,6 +55,18 @@ riscadas ou totalmente ilegíveis. "observacoes_visuais" lista observações sob
 elementos visuais relevantes.
 """
 
+DRAFT_IGNORE_RULE = """
+Regras adicionais para ignorar rascunhos:
+8. Ignore todo conteúdo manuscrito que esteja fora da caixa de resposta
+   delimitada ("RESOLUÇÃO E RESPOSTA"). Mantenha o texto impresso do enunciado
+   e o conteúdo manuscrito dentro da caixa; descarte rascunhos, anotações e
+   cálculos escritos fora da caixa de resposta.
+9. Inclua no objeto JSON de saída o campo booleano "caixa_isolada". Use true
+   quando a caixa de resposta foi isolada e os rascunhos foram excluídos; use
+   false quando não foi possível isolar a caixa, caso em que você deve
+   transcrever a página inteira sem filtro.
+"""
+
 
 class TranscriptionLine(BaseModel):
     """One physical line of a transcribed document."""
@@ -69,6 +81,7 @@ class Transcription(BaseModel):
     linhas: list[TranscriptionLine]
     total_linhas_validas: int
     observacoes_visuais: list[str] = Field(default_factory=list)
+    caixa_isolada: bool | None = None
 
 
 class TranscriptionConfigError(Exception):
@@ -97,13 +110,17 @@ def resolve_ocr_model(settings: Settings | None = None) -> str:
     )
 
 
-def build_messages(enhanced_data_url: str) -> list[dict]:
+def build_messages(enhanced_data_url: str, *, ignore_drafts: bool = False) -> list[dict]:
     """Build the multimodal messages for one enhanced page image.
 
     The image data URL is embedded verbatim in an OpenAI ``image_url`` part.
+    When ``ignore_drafts`` is set, the system prompt also carries the pt-BR rule
+    that excludes out-of-box handwriting and requests the ``caixa_isolada``
+    report field.
     """
+    system_content = f"{SYSTEM_PROMPT}{DRAFT_IGNORE_RULE}" if ignore_drafts else SYSTEM_PROMPT
     return [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_content},
         {
             "role": "user",
             "content": [
@@ -147,20 +164,25 @@ async def transcribe(
     client: GatewayClient,
     settings: Settings | None = None,
     supports_structured_outputs: bool = False,
+    ignore_drafts: bool = False,
 ) -> Transcription:
     """Transcribe one or more enhanced page images, in order.
 
     Each page is a separate completion; lines are merged in page order with
     continuous 1-based numbering. ``total_linhas_validas`` is recomputed from the
-    merged lines instead of trusting the model's own count.
+    merged lines instead of trusting the model's own count. When ``ignore_drafts``
+    is set, each page also reports whether its answer box was isolated;
+    ``caixa_isolada`` merges to ``True`` only when every page isolated its box and
+    stays ``None`` when the flag is off.
     """
     model = resolve_ocr_model(settings)
     merged: list[TranscriptionLine] = []
     observacoes_visuais: list[str] = []
+    caixa_isolada_pages: list[bool] = []
 
     for enhanced_data_url in enhanced_data_urls:
         page = await client.complete(
-            build_messages(enhanced_data_url),
+            build_messages(enhanced_data_url, ignore_drafts=ignore_drafts),
             model=model,
             response_model=Transcription,
             supports_structured_outputs=supports_structured_outputs,
@@ -169,9 +191,11 @@ async def transcribe(
             TranscriptionLine(numero=len(merged) + 1, texto=line.texto) for line in page.linhas
         )
         observacoes_visuais.extend(page.observacoes_visuais)
+        caixa_isolada_pages.append(page.caixa_isolada is True)
 
     return Transcription(
         linhas=merged,
         total_linhas_validas=compute_total_linhas_validas(merged),
         observacoes_visuais=observacoes_visuais,
+        caixa_isolada=all(caixa_isolada_pages) if ignore_drafts else None,
     )

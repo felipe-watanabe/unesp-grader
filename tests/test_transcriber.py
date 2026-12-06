@@ -36,17 +36,19 @@ def test_transcription_line_exposes_numero_and_texto() -> None:
     assert line.texto == "resposta do aluno"
 
 
-def test_transcription_exposes_three_fields_with_empty_default() -> None:
-    """TRSC-05: the document shape has three fields and an empty visual-notes default."""
+def test_transcription_exposes_expected_fields_with_defaults() -> None:
+    """TRSC-05/DRFT-06: the document shape carries the isolation field and defaults."""
     assert set(Transcription.model_fields) == {
         "linhas",
         "total_linhas_validas",
         "observacoes_visuais",
+        "caixa_isolada",
     }
 
     transcription = Transcription(linhas=[], total_linhas_validas=0)
 
     assert transcription.observacoes_visuais == []
+    assert transcription.caixa_isolada is None
 
 
 def test_model_validate_json_round_trips_spec_shape() -> None:
@@ -388,3 +390,116 @@ async def test_transcribe_forwards_the_structured_outputs_flag() -> None:
     call = complete.await_args
     assert call is not None
     assert call.kwargs["supports_structured_outputs"] is True
+
+
+def test_transcription_caixa_isolada_defaults_to_none() -> None:
+    """DRFT-06: the isolation field is unset when the option was not requested."""
+    transcription = Transcription(linhas=[], total_linhas_validas=0)
+
+    assert transcription.caixa_isolada is None
+    assert Transcription.model_fields["caixa_isolada"].default is None
+
+
+def test_build_messages_includes_draft_rule_when_ignore_drafts_true() -> None:
+    """DRFT-02/DRFT-06: the flag adds the out-of-box exclusion rule and report field."""
+    messages = build_messages(ENHANCED_DATA_URL, ignore_drafts=True)
+
+    system_content = messages[0]["content"]
+    assert "fora da caixa" in system_content
+    assert "caixa_isolada" in system_content
+    assert "página inteira" in system_content
+
+
+def test_build_messages_omits_draft_rule_when_ignore_drafts_false() -> None:
+    """DRFT-03: without the flag the prompt keeps the full-page transcription rules."""
+    messages = build_messages(ENHANCED_DATA_URL)
+
+    assert messages[0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert "caixa_isolada" not in SYSTEM_PROMPT
+    assert "fora da caixa" not in SYSTEM_PROMPT
+
+
+async def test_transcribe_marks_box_isolated_when_all_pages_report_true() -> None:
+    """DRFT-06 edge: a multi-page response is isolated only when every page is."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    first = Transcription(
+        linhas=_lines("primeira"),
+        total_linhas_validas=1,
+        caixa_isolada=True,
+    )
+    second = Transcription(
+        linhas=_lines("segunda"),
+        total_linhas_validas=1,
+        caixa_isolada=True,
+    )
+    client, complete = _gateway(first, second)
+
+    result = await transcribe(
+        ["data:image/png;base64,p1", "data:image/png;base64,p2"],
+        client=client,
+        settings=settings,
+        ignore_drafts=True,
+    )
+
+    assert result.caixa_isolada is True
+    systems = [call.args[0][0]["content"] for call in complete.await_args_list]
+    assert all("caixa_isolada" in system for system in systems)
+
+
+async def test_transcribe_marks_box_not_isolated_when_any_page_reports_false() -> None:
+    """DRFT-06 edge: one page without an isolated box forces the fallback signal."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    first = Transcription(
+        linhas=_lines("primeira"),
+        total_linhas_validas=1,
+        caixa_isolada=True,
+    )
+    second = Transcription(
+        linhas=_lines("segunda"),
+        total_linhas_validas=1,
+        caixa_isolada=False,
+    )
+    client, _ = _gateway(first, second)
+
+    result = await transcribe(
+        ["data:image/png;base64,p1", "data:image/png;base64,p2"],
+        client=client,
+        settings=settings,
+        ignore_drafts=True,
+    )
+
+    assert result.caixa_isolada is False
+
+
+async def test_transcribe_treats_missing_page_report_as_not_isolated() -> None:
+    """DRFT-06: an unknown per-page report is treated conservatively as not isolated."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=_lines("linha um"),
+        total_linhas_validas=1,
+        caixa_isolada=None,
+    )
+    client, _ = _gateway(page)
+
+    result = await transcribe(
+        [ENHANCED_DATA_URL],
+        client=client,
+        settings=settings,
+        ignore_drafts=True,
+    )
+
+    assert result.caixa_isolada is False
+
+
+async def test_transcribe_leaves_caixa_isolada_none_when_ignore_drafts_false() -> None:
+    """DRFT-03: full-page transcription keeps the isolation signal unset."""
+    settings = Settings(ocr_model="ocr-model", ocr_model_fallbacks="")
+    page = Transcription(
+        linhas=_lines("linha um"),
+        total_linhas_validas=1,
+    )
+    client, _ = _gateway(page)
+
+    result = await transcribe([ENHANCED_DATA_URL], client=client, settings=settings)
+
+    assert result.caixa_isolada is None

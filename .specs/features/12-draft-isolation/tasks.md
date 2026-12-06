@@ -103,12 +103,12 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `Transcription.caixa_isolada: bool | None = None` added
-- [ ] `build_messages(enhanced_data_url, *, ignore_drafts=False)` appends the pt-BR draft-ignore rule and the `caixa_isolada` output field only when the flag is set
-- [ ] `transcribe(..., ignore_drafts=False)` threads the flag and merges `caixa_isolada` across pages (`all(...)`, `None` when off)
-- [ ] Unit tests written in `tests/test_transcriber.py` for the rule present/absent, the field default, and the multi-page merge
-- [ ] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
-- [ ] Test count: >= 4 test cases declared (no silent deletions)
+- [x] `Transcription.caixa_isolada: bool | None = None` added
+- [x] `build_messages(enhanced_data_url, *, ignore_drafts=False)` appends the pt-BR draft-ignore rule and the `caixa_isolada` output field only when the flag is set
+- [x] `transcribe(..., ignore_drafts=False)` threads the flag and merges `caixa_isolada` across pages (`all(...)`, `None` when off)
+- [x] Unit tests written in `tests/test_transcriber.py` for the rule present/absent, the field default, and the multi-page merge
+- [x] Compile gate passes: `python -m compileall -q src tests && mypy src tests` (tests compile, not executed)
+- [x] Test count: >= 4 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: compile
