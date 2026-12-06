@@ -133,11 +133,11 @@ T7 → T8 → T9
 
 **Done when**:
 
-- [ ] `cache_key_for(..., *, ignore_drafts=False)` appends an unambiguous draft component
-- [ ] Unit tests written in `tests/test_cache_key.py` asserting the flag appears in the key and on/off keys differ
-- [ ] Existing `test_key_contains_all_components_in_fixed_order` updated to the new key format (it currently asserts the exact 3-component string)
-- [ ] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; tests compile, not executed)
-- [ ] Test count: >= 2 test cases declared (no silent deletions)
+- [x] `cache_key_for(..., *, ignore_drafts=False)` appends an unambiguous draft component
+- [x] Unit tests written in `tests/test_cache_key.py` asserting the flag appears in the key and on/off keys differ
+- [x] Existing `test_key_contains_all_components_in_fixed_order` updated to the new key format (it currently asserts the exact 3-component string)
+- [x] Build gate passes: `python -m compileall -q src tests && mypy src tests && pytest --collect-only -q` (last task of phase; tests compile, not executed)
+- [x] Test count: >= 2 test cases declared (no silent deletions)
 
 **Tests**: unit
 **Gate**: build

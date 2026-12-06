@@ -36,8 +36,25 @@ def test_different_preprocessor_version_changes_the_key() -> None:
 
 
 def test_key_contains_all_components_in_fixed_order() -> None:
-    """PERS-02: the key joins all three components with an unambiguous order."""
+    """PERS-02: the key joins all four components with an unambiguous order."""
     key = cache_key_for(_SHA_A, _MODEL, _VERSION)
 
-    assert key == f"{_SHA_A}:{_MODEL}:{_VERSION}"
-    assert key.split(":") == [_SHA_A, _MODEL, _VERSION]
+    assert key == f"{_SHA_A}:{_MODEL}:{_VERSION}:nodrafts"
+    assert key.split(":") == [_SHA_A, _MODEL, _VERSION, "nodrafts"]
+
+
+def test_draft_flag_appears_in_the_key_after_the_original_components() -> None:
+    """DRFT-02: the flag is a trailing component and the first three stay in order."""
+    default_key = cache_key_for(_SHA_A, _MODEL, _VERSION)
+    filtered_key = cache_key_for(_SHA_A, _MODEL, _VERSION, ignore_drafts=True)
+
+    assert default_key.startswith(f"{_SHA_A}:{_MODEL}:{_VERSION}:")
+    assert default_key.split(":")[-1] == "nodrafts"
+    assert filtered_key.split(":")[-1] == "drafts"
+
+
+def test_ignore_drafts_changes_the_key() -> None:
+    """DRFT-02: identical image, model, and version but a different flag never collide."""
+    assert cache_key_for(_SHA_A, _MODEL, _VERSION, ignore_drafts=True) != cache_key_for(
+        _SHA_A, _MODEL, _VERSION, ignore_drafts=False
+    )
